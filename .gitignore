@@ -8,3 +8,4 @@ data/
 .env
 .env.atlas-tmp
 test-results/
+/.archive-avatar-experiments/

@@ -13,8 +13,8 @@ export class AvatarEditor {
   const signature=JSON.stringify([draft,a.user?.cosmetics,this.slot]);if(signature===this.signature)return;this.signature=signature;
   this.root.replaceChildren();
   const header=create('div','avatar-studio-header');header.append(create('h3','','PERSONALIZAR AVATAR'));
-  const format=create('select');format.setAttribute('aria-label','Estilo de avatar');format.append(new Option('Anime','anime-v4'),new Option('Clásico · inventario anterior','portrait-v2'));format.value=modern?ANIME_RIG:'portrait-v2';
-  format.onchange=()=>{this.formatDrafts??={};this.formatDrafts[(draft.rig||'portrait-v2')+draft.base]={...draft};a.draft=this.formatDrafts[format.value+draft.base]||(format.value===ANIME_RIG?animeAvatar(draft):renderableAvatar({...draft,rig:'portrait-v2'}));if(this.slot==='bottom'&&format.value!==ANIME_RIG)this.slot='outfit';a.refreshAvatarOptions();a.preview();};header.append(format);this.root.append(header);
+  const format=create('select');format.setAttribute('aria-label','Estilo de avatar');format.append(new Option('Clásico','portrait-v2'));format.hidden=true;format.value=modern?ANIME_RIG:'portrait-v2';
+  format.onchange=()=>a.setAvatarFormat(format.value);header.append(format);this.root.append(header);
   const bases=create('div','avatar-base-switch');
   for(const [id,title]of [['female','MUJER'],['male','HOMBRE']]){const button=create('button','',title);button.type='button';button.setAttribute('aria-pressed',String(draft.base===id));button.onclick=()=>{a.changeBase(id);a.preview();};bases.append(button);}this.root.append(bases);
   if(modern){

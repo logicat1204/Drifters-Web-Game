@@ -736,7 +736,8 @@ function frame(now){
   const replayActive=screen==='replay'&&!replayPlayer?.paused&&!document.hidden;
   sound.update(visualRace,replayActive||screen==='race'&&race?.countdown===0&&!race.finished&&!document.hidden,replayActive?{throttle:!visualRace.braking&&visualRace.speed>0,brake:visualRace.braking}:input);
   const introCamera=screen==='race'&&race?.introActive?raceIntroCamera(race,race.introDuration-race.introRemaining):null;
-  const showWorld=!['campaign','online-loading'].includes(screen)&&
+  const editingCharacter=!!account?.avatar3DEditor?.canvas&&!$('account-panel').classList.contains('hidden');
+  const showWorld=!editingCharacter&&!['campaign','online-loading'].includes(screen)&&
     (screen!=='collection'||collectibles.tab==='cars')&&(screen!=='shop'||progression.shopSection==='dealer');
   if(showWorld)renderer.render(visualRace,screen,renderDt,{day:race?!race.night:settings.daytime==='day',shake:settings.shake,cabinMotion:settings.cabinMotion,cabinFov:settings.cabinFov,cabinHands:settings.cabinHands,stableHorizon:settings.stableHorizon,song:raceSong().name,replayCamera,introCamera});
   else{renderer.cabinActive=false;document.body.classList.remove('cabin-3d');renderer.stats={...renderer.stats,drawCalls:0,vertices:0,mirrorPasses:0};}

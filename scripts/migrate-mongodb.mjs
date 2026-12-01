@@ -13,7 +13,7 @@ export function readSqlite(filename){
   try{
     sql.exec('BEGIN');
     const version=sql.prepare('PRAGMA user_version').get().user_version;
-    if(![6,7,8,9,10].includes(version))throw Error('La copia SQLite debe tener un esquema entre v6 y v10. Ábrela primero con la versión actual del servidor.');
+    if(![6,7,8,9,10,11].includes(version))throw Error('La copia SQLite debe tener un esquema entre v6 y v11. Ábrela primero con la versión actual del servidor.');
     if(sql.prepare('PRAGMA quick_check').get().quick_check!=='ok'||sql.prepare('PRAGMA foreign_key_check').get())throw Error('SQLite tiene errores de integridad. Usa una copia consistente.');
     const users=rows('users'),profiles=new Map(rows('profiles').map(({user_id,...row})=>[user_id,row]));
     const balances=new Map(rows('wallets').map(row=>[row.user_id,row.balance]));
@@ -21,7 +21,7 @@ export function readSqlite(filename){
       const profile=profiles.get(id);
       if(!profile||!balances.has(id))throw Error('Hay usuarios sin perfil o saldo. Revisa la copia SQLite.');
       const photo=profile.photo?Buffer.from(profile.photo):null;
-      return {_id:id,...user,username_key:user.username.toLowerCase(),profile:{...profile,avatar:JSON.parse(profile.avatar),photo,has_photo:!!photo},
+      return {_id:id,...user,username_key:user.username.toLowerCase(),profile:{...profile,...(profile.avatar_portrait?{avatar_portrait:Buffer.from(profile.avatar_portrait)}:{}),avatar:JSON.parse(profile.avatar),photo,has_photo:!!photo},
         balance:balances.get(id),inventory:[],cars:[],builds:[],parts:[],music:[],stories:[],campaign:[]};
     });
     const byId=new Map(pilots.map(pilot=>[pilot._id,pilot]));

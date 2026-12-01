@@ -1,6 +1,9 @@
+import {classicAvatar} from '../js/avatar.mjs';
+import {defaultAvatar3D} from '../js/avatar-3d.mjs';
+import {avatarPortraitUpdate,avatarPortraitKey,defaultAvatarPortrait} from './avatar-portraits.mjs';
 import {randomBytes,randomUUID,timingSafeEqual} from 'node:crypto';
 import {ALL_CARS,HANDLING_VERSION} from '../js/sim.mjs';
-import {COSMETICS,DEFAULT_AVATAR,avatarInventory,animeAvatar} from '../js/avatar.mjs';
+import {COSMETICS,defaultAvatar,DEFAULT_AVATAR,avatarInventory,animeAvatar} from '../js/avatar.mjs';
 import {campaignStage} from '../js/campaign.mjs';
 import {campaignEvent,campaignFocusUnlocks} from '../js/campaign-events.mjs';
 import {UPGRADES,VEHICLE_PARTS,stockBuild,validateBuild} from '../js/tuning.mjs';
@@ -10,7 +13,7 @@ import {assertShopEra,shopCars} from './shop-cars.mjs';
 import {cardChest,cardReceipt,openCardChest} from './collectibles.mjs';
 import {compressEvidence,seasonAt,settledBefore,seasonBounds,seasonAward,standings} from './ranked.mjs';
 
-const noPhoto={projection:{password_hash:0,salt:0,'profile.photo':0}};
+const noPhoto={projection:{password_hash:0,salt:0,'profile.photo':0,'profile.avatar_portrait':0}};
 const finishSort={elapsed:1,created_at:1,_id:1};
 const portraitUrl=(id,version)=>`/api/users/${id}/portrait?v=${version}`;
 const duplicateName=()=>Object.assign(Error('Ese nombre de usuario ya está ocupado.'),{status:409});
@@ -25,7 +28,7 @@ export function pilotView(pilot){
   }]));
   return {
     id:pilot._id,username:pilot.username,hasEmail:!!pilot.email,licenseBackground:p.license_background??null,createdAt:pilot.created_at,displayName:p.display_name,focusType:p.focus_type,
-    avatar:p.avatar,portraitMode:p.portrait_mode,portraitUrl:portraitUrl(pilot._id,p.photo_version),photoVersion:p.photo_version,
+    avatar:classicAvatar(p.avatar),avatarPortraitKey:p.avatar_portrait_key||null,avatarPortraitReady:!!p.avatar_portrait_key,portraitMode:p.portrait_mode,portraitUrl:portraitUrl(pilot._id,p.photo_version),photoVersion:p.photo_version,
     hasPhoto:p.has_photo,defaultCar:p.default_car,arcadeStage:p.arcade_stage,onboarded:!!p.onboarded,garage,coins:pilot.balance,
     cars:pilot.cars.map(row=>row.car_id),cosmetics:avatarInventory(pilot.inventory.map(row=>row.item_id)),music:pilot.music.map(row=>row.song_id),
     chapterStories:pilot.stories.map(row=>row.chapter_id+':'+row.phase),campaignChests:pilot.chests||[],focusUnlocked:campaignFocusUnlocks(pilot.campaign.map(row=>row.level_id),pilot.chests||[]),
@@ -47,7 +50,7 @@ export class MongoStore {
     name=username(name);password(pass);
     const now=this.now(),salt=randomBytes(16).toString('hex'),hash=await derivePassword(pass,salt);
     const pilot={_id:randomUUID(),username:name,username_key:name.toLowerCase(),password_hash:hash.toString('hex'),salt,created_at:now,
-      profile:{display_name:name,avatar:animeAvatar(),photo_version:0,portrait_mode:'avatar',has_photo:false,default_car:'ae86',arcade_stage:0,onboarded:0,focus_type:'balance'},
+      profile:{display_name:name,avatar:defaultAvatar('male'),photo_version:0,portrait_mode:'avatar',has_photo:false,default_car:'ae86',arcade_stage:0,onboarded:0,focus_type:'balance'},
       balance:0,inventory:COSMETICS.filter(item=>item.starter).map(item=>({item_id:item.id,acquired_at:now})),
       cars:[],builds:[],parts:[],music:[],stories:[],campaign:[]};
     if(email!==null)pilot.email=email;
@@ -107,8 +110,8 @@ export class MongoStore {
   async updateProfile(id,data){
     return this.transaction(async session=>{
       const pilot=await this.pilot(id,session);
-      const {displayName,car,grantStarter,selectedFocus,stage,avatar,mode,onboarded,licenseBackground}=profileUpdate(pilotView(pilot),data);
-      const fields={display_name:displayName,default_car:car,focus_type:selectedFocus,arcade_stage:stage,avatar,portrait_mode:mode,license_background:licenseBackground,onboarded:Number(onboarded),photo_version:pilot.profile.photo_version+1};
+      const {displayName,car,grantStarter,selectedFocus,stage,avatar,mode,onboarded,licenseBackground,avatarImage}=profileUpdate(pilotView(pilot),data);
+      const fields={...(avatarImage?{avatar_portrait:avatarImage.bytes,avatar_portrait_key:avatarImage.key}:{}),display_name:displayName,default_car:car,focus_type:selectedFocus,arcade_stage:stage,avatar,portrait_mode:mode,license_background:licenseBackground,onboarded:Number(onboarded),photo_version:pilot.profile.photo_version+1};
       const update={$set:Object.fromEntries(Object.entries(fields).map(([key,value])=>['profile.'+key,value]))};
       if(grantStarter){
         const starter={car_id:car,acquired_at:this.now()};
@@ -131,7 +134,8 @@ export class MongoStore {
     const row=await this.pilots.findOne({_id:id},{projection:{profile:1}}),p=row?.profile;
     if(!p)return null;
     if(p.portrait_mode==='photo'&&p.photo)return {bytes:p.photo,mime:p.photo_mime};
-    return {bytes:Buffer.from(avatarSvg(p.avatar,transparent)),mime:'image/svg+xml'};
+    if(false)return {bytes:p.avatar_portrait?(Buffer.isBuffer(p.avatar_portrait)?p.avatar_portrait:Buffer.from(p.avatar_portrait.buffer)):defaultAvatarPortrait(p.avatar.base),mime:'image/png'};
+    return {bytes:Buffer.from(avatarSvg(classicAvatar(p.avatar),transparent)),mime:'image/svg+xml'};
   }
   async markChapterStory(id,chapter,phase){
     return this.transaction(async session=>{

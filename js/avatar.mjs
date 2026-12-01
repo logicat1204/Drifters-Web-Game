@@ -1,3 +1,4 @@
+import {AVATAR_3D_RIG,AVATAR_3D_ITEMS,validateAvatar3D,avatar3DOptions,installAvatar3DItems,defaultAvatar3D} from './avatar-3d.mjs';
 // Each base owns its geometry, catalog and inventory IDs. Only color palettes are shared.
 export const AVATAR_VERSION=2;
 export const AVATAR_CATALOGS={
@@ -37,6 +38,7 @@ export const ANIME_RIG='anime-v4';
 export const ANIME_POSES=[['neutral','Serena'],['confident','Segura'],['gentle','Relajada']];
 const animeKeys={male:{hair:['short','spiked','swept','long'],eyes:['calm','sharp','round'],mouth:['neutral','smile','full'],outfit:['shirt','jacket','hoodie','racer','rally'],accessory:['none','glasses','stud'],makeup:['none','warpaint']},female:{hair:['wavy','long','bob','ponytail'],eyes:['almond','defined','soft'],mouth:['natural','smile','defined'],outfit:['shirt','jacket','hoodie','racer','dress'],accessory:['none','glasses','earrings'],makeup:['none','blush']}};
 export function avatarOptions(base='male',rig='portrait-v2'){
+  if(rig===AVATAR_3D_RIG)return avatar3DOptions(base);
   const c=AVATAR_CATALOGS[base];if(!c)throw Error('Base de avatar inválida.');
   const options={base:palettes.base,skin:palettes.skin,hair:c.hair,hairColor:palettes.hairColor,eyes:c.eyes,mouth:c.mouth,outfit:c.outfit,outfitColor:palettes.outfitColor,accessory:c.accessory,makeup:c.makeup,bottom:c.bottom,bottomColor:palettes.outfitColor};
   if(rig===ANIME_RIG){for(const slot of Object.keys(animeKeys[base]))options[slot]=options[slot].filter(([key])=>animeKeys[base][slot].includes(key)||COSMETICS.some(i=>i.pack&&i.rig===`portrait-v4-${base}`&&i.slot===slot&&i.key===key));options.pose=ANIME_POSES;}
@@ -56,6 +58,7 @@ export function animeAvatar(value={}){
 }
 export const DEFAULT_AVATAR=defaultAvatar();
 export function validateAvatar(value){
+  if(value?.version===3)return validateAvatar3D(value);
   if(!value||typeof value!=='object'||Array.isArray(value)||value.version!==AVATAR_VERSION)throw Error('Versión de avatar inválida.');
   if(value.rig!==undefined&&!['portrait-v2',ANIME_RIG].includes(value.rig))throw Error('Formato de avatar inválido.');
   const result={version:AVATAR_VERSION,...(value.rig?{rig:value.rig}:{})};
@@ -68,21 +71,23 @@ export function validateAvatar(value){
 }
 export const cosmeticId=(base,slot,key)=>`${base}.${slot}.${key}`;
 export const COSMETICS=Object.entries(AVATAR_CATALOGS).flatMap(([base,slots])=>Object.entries(slots).flatMap(([slot,items])=>items.map(([key,name])=>{const id=cosmeticId(base,slot,key),price=cosmeticPrices.get(id)||0;return {id,slot,key,name,price,rarity:name.includes('Legendario')||['f1','silk'].includes(key)?'legendary':price?'rare':'starter',starter:price===0,bases:[base],rig:`portrait-${slot==='bottom'?'v4':'v2'}-${base}`};})));
+COSMETICS.push(...AVATAR_3D_ITEMS);
 const builtinItems=COSMETICS.slice(),builtinCatalog=structuredClone(AVATAR_CATALOGS);
 export const AVATAR_OPTIONS=avatarOptions();
 export function animeCompatible(item){const base=item.bases?.[0];return item.pack?item.rig===`portrait-v4-${base}`:!!base&&(item.slot==='bottom'||animeKeys[base][item.slot]?.includes(item.key));}
-export function avatarWithItem(value,item){const base=item.bases[0],seed=value?.base===base?value:defaultAvatar(base);return animeCompatible(item)&&(seed.rig!=='portrait-v2'||item.rig===`portrait-v4-${base}`)?validateAvatar({...animeAvatar(seed),[item.slot]:item.key}):validateAvatar({...defaultAvatar(base),...seed,rig:'portrait-v2',[item.slot]:item.key});}
+export function avatarWithItem(value,item){const base=item.bases[0];if(item.avatar3d)return validateAvatar3D({...((value?.version===3&&value.base===base)?value:defaultAvatar3D(base)),[item.slot]:item.key});const seed=value?.version!==3&&value?.base===base?value:defaultAvatar(base);return animeCompatible(item)&&(seed.rig!=='portrait-v2'||item.rig===`portrait-v4-${base}`)?validateAvatar({...animeAvatar(seed),[item.slot]:item.key}):validateAvatar({...defaultAvatar(base),...seed,rig:'portrait-v2',[item.slot]:item.key});}
 // New free lower garments are available to returning pilots without a DB migration.
-export function avatarInventory(ids=[]){return [...new Set([...ids,...COSMETICS.filter(i=>i.slot==='bottom'&&i.starter).map(i=>i.id)])];}
+export function avatarInventory(ids=[]){return [...new Set([...ids,...COSMETICS.filter(i=>(i.slot==='bottom'||i.avatar3d)&&i.starter).map(i=>i.id)])];}
 // Install a complete, validated snapshot. IDs remain stable across pack versions.
 export function installCosmetics(items=[]){
+ const extra3d=items.filter(i=>i.avatar3d&&i.pack);installAvatar3DItems(extra3d);
  const extra=[],ids=new Set(builtinItems.map(i=>i.id));
- for(const item of items){const base=item.bases?.[0];if(!item.pack||!builtinCatalog[base]?.[item.slot]||item.id!==cosmeticId(base,item.slot,item.key)||ids.has(item.id)||!item.layers)continue;ids.add(item.id);extra.push(item);}
+ for(const item of items.filter(i=>!i.avatar3d)){const base=item.bases?.[0];if(!item.pack||!builtinCatalog[base]?.[item.slot]||item.id!==cosmeticId(base,item.slot,item.key)||ids.has(item.id)||!item.layers)continue;ids.add(item.id);extra.push(item);}
  for(const [base,slots]of Object.entries(builtinCatalog))for(const [slot,options]of Object.entries(slots))AVATAR_CATALOGS[base][slot].splice(0,Infinity,...options.map(o=>o.slice()),...extra.filter(i=>i.bases[0]===base&&i.slot===slot).map(i=>[i.key,i.name]));
- COSMETICS.splice(0,Infinity,...builtinItems,...extra);
+ COSMETICS.splice(0,Infinity,...builtinItems,...extra,...extra3d);
 }
 // Missing/retired packs never prevent a returning pilot from opening their license.
-export function renderableAvatar(value){const a={...defaultAvatar(value?.base==='female'?'female':'male'),...value};for(const [slot,items]of Object.entries(avatarOptions(a.base,a.rig)))if(['hair','eyes','mouth','outfit','bottom','accessory','makeup','pose'].includes(slot)&&!items.some(([id])=>id===a[slot]))a[slot]=items[0][0];return validateAvatar(a);}
+export function renderableAvatar(value){if(value?.version===3)return validateAvatar3D(value);const a={...defaultAvatar(value?.base==='female'?'female':'male'),...value};for(const [slot,items]of Object.entries(avatarOptions(a.base,a.rig)))if(['hair','eyes','mouth','outfit','bottom','accessory','makeup','pose'].includes(slot)&&!items.some(([id])=>id===a[slot]))a[slot]=items[0][0];return validateAvatar(a);}
 export function migrateAvatar(value){
   if(value.version===AVATAR_VERSION)return validateAvatar(value);
   if(value.version!==1)throw Error('Versión de avatar inválida.');
@@ -119,3 +124,5 @@ function animeLayers(value){
  const top=a.outfit==='shirt'?{...piece('body','outfit','shirt',a.outfitColor),material:'fabric',clip:'tank-'+a.base}:piece('outfit-'+a.outfit,'outfit',a.outfit,a.outfitColor);
  return [skin,head,...(!full?[piece('bottom-'+a.bottom,'bottom',a.bottom,a.bottomColor)]:[]),top,piece('eyes-'+a.eyes,'eyes',a.eyes,null,true),piece('mouth-'+a.mouth,'mouth',a.mouth,null,true),...(a.makeup==='none'?[]:[piece('makeup-'+a.makeup,'makeup',a.makeup,null,true)]),piece('hair-'+a.hair,'hair',a.hair,a.hairColor,true),...(a.accessory==='none'?[]:[piece('accessory-'+a.accessory,'accessory',a.accessory,null,true)])];
 }
+
+export function classicAvatar(value={}){if(value.version===3||value.rig===ANIME_RIG)return {...defaultAvatar(value.base==='female'?'female':'male'),rig:'portrait-v2'};return renderableAvatar(value);}

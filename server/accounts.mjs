@@ -1,3 +1,4 @@
+import {AVATAR_3D_BASES,AVATAR_3D_ITEMS,avatar3DOptions,defaultAvatar3D} from '../js/avatar-3d.mjs';
 import {UPGRADES,VEHICLE_PARTS,PAINTS} from '../js/tuning.mjs';
 import {timingSafeEqual} from 'node:crypto';
 import {gunzipSync} from 'node:zlib';
@@ -74,6 +75,7 @@ export class Accounts {
       if(p==='/api/health'){json(res,200,{ok:true});return true;}
       if(p==='/api/menu-songs'&&req.method==='GET'){json(res,200,{songs:await this.media.menuSongs()});return true;}
       if(p==='/api/license-backgrounds'&&req.method==='GET'){json(res,200,{backgrounds:await licenseBackgrounds()});return true;}
+      if(p==='/api/avatar3d/catalog'&&req.method==='GET'){await this.refreshCosmetics();json(res,200,{bases:AVATAR_3D_BASES,items:AVATAR_3D_ITEMS,options:{male:avatar3DOptions('male'),female:avatar3DOptions('female')},defaults:{male:defaultAvatar3D('male'),female:defaultAvatar3D('female')}});return true;}
       if(p==='/api/avatar/catalog'&&req.method==='GET'){await this.refreshCosmetics();json(res,200,{version:AVATAR_VERSION,options:{male:avatarOptions('male'),female:avatarOptions('female')},defaults:{male:defaultAvatar('male'),female:defaultAvatar('female')},animeOptions:{male:avatarOptions('male','anime-v4'),female:avatarOptions('female','anime-v4')},animeDefaults:{male:animeAvatar({base:'male'}),female:animeAvatar({base:'female'})},items:COSMETICS});return true;}
       if(p==='/api/avatar/preview'&&req.method==='GET'){
         const a={...defaultAvatar(url.searchParams.get('base')||'male'),...Object.fromEntries(url.searchParams),version:AVATAR_VERSION},svg=avatarSvg(validateAvatar(a),url.searchParams.get('transparent')==='1');res.writeHead(200,{'Content-Type':'image/svg+xml','Cache-Control':'private, max-age=60','Content-Security-Policy':"default-src 'none'; img-src data:; style-src 'unsafe-inline'"});res.end(svg);return true;
@@ -114,7 +116,7 @@ export class Accounts {
         json(res,200,{user:await this.store.linkEmail(s.user.id,data.email)});return true;
       }
       if(p==='/api/profile'&&req.method==='PATCH'){
-        const data=await jsonBody(req);
+        const data=await jsonBody(req,750000);if(data.avatarPortrait!==undefined)this.throttle(req,'avatar-render',30,60000);
         if(data.licenseBackground!=null&&data.licenseBackground!==s.user.licenseBackground&&!(await licenseBackgrounds()).some(item=>item.id===data.licenseBackground))throw fail('Ese fondo de licencia no está disponible.');
         json(res,200,{user:await this.store.updateProfile(s.user.id,data)});return true;
       }

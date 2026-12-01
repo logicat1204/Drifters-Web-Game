@@ -23,7 +23,7 @@ export const store=await openStore();
 export const media=new MediaLibrary(root);
 export const accounts=new Accounts(store,{media,packs:cosmeticPacks});
 let onlineService;
-const types = { '.glb': 'model/gltf-binary', '.gif':'image/gif', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.m4a': 'audio/mp4', '.aac': 'audio/aac', '.flac': 'audio/flac', '.opus': 'audio/ogg', '.webm': 'audio/webm', '.ico': 'image/x-icon' };
+const types = { '.vrm':'model/gltf-binary', '.glb': 'model/gltf-binary', '.gif':'image/gif', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.m4a': 'audio/mp4', '.aac': 'audio/aac', '.flac': 'audio/flac', '.opus': 'audio/ogg', '.webm': 'audio/webm', '.ico': 'image/x-icon' };
 export const server = http.createServer(async (req, res) => {
   try {
     const requestUrl=new URL(req.url,'http://localhost');
@@ -47,8 +47,11 @@ export const server = http.createServer(async (req, res) => {
       res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
       res.end(req.method === 'HEAD' ? undefined : json); return;
     }
-    const relative = pathname === '/' ? 'index.html' : pathname.slice(1);
-    if(!musicTarget&&!['index.html','style.css'].includes(relative)&&!['js/','assets/','songs/','campaign_files/',...(process.env.NODE_ENV==='production'?[]:['tests/'])].some(prefix=>relative.startsWith(prefix))){res.writeHead(403).end('Forbidden');return;}
+    const vendor=pathname.startsWith('/vendor/')?pathname.slice(8):null;
+    const vendorAllowed=vendor&&['three/build/','three/examples/jsm/','@pixiv/three-vrm/lib/'].some(p=>vendor.startsWith(p))&&vendor.endsWith('.js')&&!vendor.split('/').some(p=>!p||p.startsWith('.'));
+    if(vendor&&!vendorAllowed){res.writeHead(403).end('Forbidden');return;}
+    const relative = vendorAllowed?'node_modules/'+vendor:pathname === '/' ? 'index.html' : pathname.slice(1);
+    if(!musicTarget&&!vendorAllowed&&!['index.html','style.css'].includes(relative)&&!['js/','assets/','songs/','campaign_files/',...(process.env.NODE_ENV==='production'?[]:['tests/'])].some(prefix=>relative.startsWith(prefix))){res.writeHead(403).end('Forbidden');return;}
     const target = musicTarget||path.resolve(root, relative);
     if(!musicTarget&&media.isShopFile(target)){res.writeHead(403).end('Compra esta canción en la tienda.');return;}
     const actualTarget=await realpath(target);
@@ -56,7 +59,7 @@ export const server = http.createServer(async (req, res) => {
     if (!target.startsWith(root + path.sep) || relative.split(/[\\/]/).some(p => p.startsWith('.')) || !types[path.extname(target).toLowerCase()]) { res.writeHead(403).end('Forbidden'); return; }
     const info = await stat(target);
     if (!info.isFile()) { res.writeHead(404).end(); return; }
-    const headers = { 'Content-Type': types[path.extname(target).toLowerCase()], 'Accept-Ranges': 'bytes', 'Cache-Control': musicTarget?'private, no-store':'no-cache', 'X-Content-Type-Options': 'nosniff' };
+    const headers = { 'Content-Type': types[path.extname(target).toLowerCase()], 'Accept-Ranges': 'bytes', 'Cache-Control': musicTarget?'private, no-store':relative.startsWith('assets/avatars/3d/models/')&&/^[a-f0-9]{8}$/.test(requestUrl.searchParams.get('v')||'')?'public, max-age=31536000, immutable':'no-cache', 'X-Content-Type-Options': 'nosniff' };
     let start = 0, end = info.size - 1, status = 200;
     if (req.headers.range) {
       const match = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range);

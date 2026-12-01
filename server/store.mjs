@@ -1,3 +1,4 @@
+import {classicAvatar} from '../js/avatar.mjs';
 import {UPGRADES,VEHICLE_PARTS,stockBuild,validateBuild,buildKey} from '../js/tuning.mjs';
 import {DatabaseSync,backup} from 'node:sqlite';
 import {mkdirSync,readFileSync} from 'node:fs';
@@ -7,6 +8,8 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {CARS,STARTER_CARS,ALL_CARS,HANDLING_VERSION,ALL_TRACKS as TRACKS} from '../js/sim.mjs';
 import {DEFAULT_AVATAR,defaultAvatar,validateAvatar,migrateAvatar,cosmeticId,avatarLayers,COSMETICS,avatarInventory,animeAvatar} from '../js/avatar.mjs';
+import {defaultAvatar3D} from '../js/avatar-3d.mjs';
+import {avatarPortraitUpdate,avatarPortraitKey,defaultAvatarPortrait} from './avatar-portraits.mjs';
 import {CAMPAIGN_CHAPTERS,campaignStage,stageAvailable,campaignReward,campaignReplayReward,campaignStages} from '../js/campaign.mjs';
 import {campaignChest,campaignEvent,campaignFocusUnlocks,canViewStory,chestAvailable,eventAvailable} from '../js/campaign-events.mjs';
 import {FOCUS_TYPES} from '../js/focus.mjs';
@@ -34,13 +37,13 @@ export function profileUpdate(current,data){
   const stage=data.arcadeStage??current.arcadeStage;
   if(!Number.isInteger(stage)||stage<0||stage>=TRACKS.length)throw Error('Etapa inválida.');
   const avatar=data.avatar===undefined?current.avatar:validateAvatar(data.avatar),owned=new Set(current.cosmetics);
-  for(const slot of ['hair','eyes','mouth','outfit','accessory','makeup',...(avatar.rig==='anime-v4'?['bottom']:[])])if(!owned.has(cosmeticId(avatar.base,slot,avatar[slot])))throw Error('Ese cosmético no pertenece a tu inventario.');
+  for(const slot of ['hair','eyes','mouth','outfit','accessory','makeup',...(avatar.rig==='anime-v4'||avatar.version===3?['bottom']:[]),...(avatar.version===3?['shoes']:[])])if(!owned.has(cosmeticId(avatar.base,slot,avatar[slot]||'vrm-original')))throw Error('Ese cosmético no pertenece a tu inventario.');
   const mode=data.portraitMode??current.portraitMode;
   if(!['avatar','photo'].includes(mode))throw Error('Elige foto o avatar.');
   if(mode==='photo'&&!current.hasPhoto)throw Error('Sube una foto antes de continuar.');
   const licenseBackground=data.licenseBackground===undefined?current.licenseBackground??null:data.licenseBackground;
   if(licenseBackground!==null&&(typeof licenseBackground!=='string'||!/^\d{3,8}$/.test(licenseBackground)))throw Error('Fondo de licencia inválido.');
-  return {displayName,car,grantStarter,selectedFocus,stage,avatar,mode,licenseBackground,onboarded:current.onboarded||data.complete===true};
+  return {displayName,car,grantStarter,selectedFocus,stage,avatar,mode,licenseBackground,avatarImage:data.avatar===undefined&&data.avatarPortrait===undefined?null:avatarPortraitUpdate(current,avatar,data.avatarPortrait),onboarded:current.onboarded||data.complete===true};
 }
 export function checkChapterStory(cleared,chapter,phase){
   const value=typeof chapter==='string'?chapter:'',eventStory=value.startsWith('map:');
@@ -90,7 +93,7 @@ export class Store {
   constructor(filename=process.env.NODE_TEST_CONTEXT&&!process.env.DB_PATH?':memory:':sqlitePath(),{now=()=>Date.now()}={}){
     this.now=now;if(filename!==':memory:')mkdirSync(path.dirname(path.resolve(filename)),{recursive:true});this.db=new DatabaseSync(filename);this.db.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;');
     const version=this.db.prepare('PRAGMA user_version').get().user_version;
-    if(version>10){this.db.close();throw Error('La base de datos requiere una versión más reciente del servidor.');}
+    if(version>11){this.db.close();throw Error('La base de datos requiere una versión más reciente del servidor.');}
     if(version===0){this.db.exec('BEGIN IMMEDIATE');try{this.db.exec(readFileSync(new URL('./migrations/001-accounts.sql',import.meta.url),'utf8'));this.db.exec('COMMIT');}catch(error){this.db.exec('ROLLBACK');this.db.close();throw error;}}
 
     this.db.exec('BEGIN IMMEDIATE');try{
@@ -127,6 +130,7 @@ export class Store {
       }
       if(version<9)this.db.exec(readFileSync(new URL('./migrations/009-collectibles.sql',import.meta.url),'utf8'));
       if(version<10)this.db.exec(readFileSync(new URL('./migrations/010-ranked.sql',import.meta.url),'utf8'));
+      if(version<11){const columns=this.db.prepare('PRAGMA table_info(profiles)').all().map(c=>c.name);if(!columns.includes('avatar_portrait'))this.db.exec('ALTER TABLE profiles ADD COLUMN avatar_portrait BLOB');if(!columns.includes('avatar_portrait_key'))this.db.exec('ALTER TABLE profiles ADD COLUMN avatar_portrait_key TEXT');this.db.exec('PRAGMA user_version=11');}
       this.db.exec('COMMIT');
     }catch(error){this.db.exec('ROLLBACK');this.db.close();throw error;}
     this.dummySalt=randomBytes(16).toString('hex');this.dummyHash=null;
@@ -153,7 +157,7 @@ export class Store {
     const salt=randomBytes(16).toString('hex'),hash=await derivePassword(pass,salt),id=randomUUID();
     this.db.exec('BEGIN IMMEDIATE');try{
       this.db.prepare('INSERT INTO users(id,username,password_hash,salt,created_at,email) VALUES(?,?,?,?,?,?)').run(id,name,hash.toString('hex'),salt,this.now(),email);
-      this.db.prepare('INSERT INTO profiles(user_id,display_name,avatar) VALUES(?,?,?)').run(id,name,JSON.stringify(animeAvatar()));
+      this.db.prepare('INSERT INTO profiles(user_id,display_name,avatar) VALUES(?,?,?)').run(id,name,JSON.stringify(defaultAvatar('male')));
       this.db.prepare('INSERT INTO wallets(user_id) VALUES(?)').run(id);
       const grant=this.db.prepare('INSERT INTO inventory VALUES(?,?,?)');for(const item of COSMETICS)if(item.starter)grant.run(id,item.id,this.now());this.db.exec('COMMIT');
     }catch(error){this.db.exec('ROLLBACK');if(/users\.email/.test(error.message))throw duplicateEmail();if(/UNIQUE/.test(error.message))throw Object.assign(Error('Ese nombre de usuario ya está ocupado.'),{status:409});throw error;}return this.user(id);
@@ -173,14 +177,15 @@ export class Store {
     }catch(error){if(/users\.email/.test(error.message))throw duplicateEmail();throw error;}
     return this.user(id);
   }
-  user(id){const p=this.db.prepare('SELECT u.id,u.username,u.email,u.created_at,p.license_background,p.display_name,p.avatar,p.photo_version,p.portrait_mode,p.photo IS NOT NULL AS has_photo,p.default_car,p.arcade_stage,p.onboarded,p.focus_type FROM users u JOIN profiles p ON p.user_id=u.id WHERE u.id=?').get(id);if(!p)return null;return {id:p.id,username:p.username,hasEmail:!!p.email,licenseBackground:p.license_background,displayName:p.display_name,focusType:p.focus_type,...this.progression(id),avatar:JSON.parse(p.avatar),portraitMode:p.portrait_mode,portraitUrl:`/api/users/${p.id}/portrait?v=${p.photo_version}`,photoVersion:p.photo_version,hasPhoto:!!p.has_photo,defaultCar:p.default_car,arcadeStage:p.arcade_stage,onboarded:!!p.onboarded,createdAt:p.created_at};}
+  user(id){const p=this.db.prepare('SELECT u.id,u.username,u.email,u.created_at,p.license_background,p.display_name,p.avatar,p.avatar_portrait_key,p.photo_version,p.portrait_mode,p.photo IS NOT NULL AS has_photo,p.default_car,p.arcade_stage,p.onboarded,p.focus_type FROM users u JOIN profiles p ON p.user_id=u.id WHERE u.id=?').get(id);if(!p)return null;return {id:p.id,username:p.username,hasEmail:!!p.email,licenseBackground:p.license_background,displayName:p.display_name,focusType:p.focus_type,...this.progression(id),avatar:classicAvatar(JSON.parse(p.avatar)),avatarPortraitKey:p.avatar_portrait_key||null,avatarPortraitReady:!!p.avatar_portrait_key,portraitMode:p.portrait_mode,portraitUrl:`/api/users/${p.id}/portrait?v=${p.photo_version}`,photoVersion:p.photo_version,hasPhoto:!!p.has_photo,defaultCar:p.default_car,arcadeStage:p.arcade_stage,onboarded:!!p.onboarded,createdAt:p.created_at};}
   createSession(id){const token=randomBytes(32).toString('hex'),csrf=randomBytes(24).toString('hex');this.db.prepare('DELETE FROM sessions WHERE expires_at<=?').run(this.now());this.db.prepare('INSERT INTO sessions VALUES(?,?,?,?)').run(hashToken(token),id,csrf,this.now()+30*24*60*60*1000);return {token,csrf};}
   session(token){if(typeof token!=='string'||!/^[a-f0-9]{64}$/.test(token))return null;const row=this.db.prepare('SELECT user_id,csrf,expires_at FROM sessions WHERE token_hash=? AND expires_at>?').get(hashToken(token),this.now());return row?{user:this.user(row.user_id),csrf:row.csrf,token}:null;}
   logout(token){if(token)this.db.prepare('DELETE FROM sessions WHERE token_hash=?').run(hashToken(token));}
   updateProfile(id,data){
     this.db.exec('BEGIN IMMEDIATE');
     try {
-      const {displayName,car,grantStarter,selectedFocus,stage,avatar,mode,onboarded,licenseBackground}=profileUpdate(this.user(id),data);
+      const {displayName,car,grantStarter,selectedFocus,stage,avatar,mode,onboarded,licenseBackground,avatarImage}=profileUpdate(this.user(id),data);
+      if(avatarImage)this.db.prepare('UPDATE profiles SET avatar_portrait=?,avatar_portrait_key=? WHERE user_id=?').run(avatarImage.bytes,avatarImage.key,id);
       if(grantStarter)this.db.prepare('INSERT INTO owned_cars VALUES(?,?,?)').run(id,car,this.now());
       this.db.prepare('UPDATE profiles SET display_name=?,avatar=?,portrait_mode=?,default_car=?,arcade_stage=?,onboarded=?,focus_type=?,license_background=?,photo_version=photo_version+1 WHERE user_id=?').run(displayName,JSON.stringify(avatar),mode,car,stage,Number(onboarded),selectedFocus,licenseBackground,id);
       this.db.exec('COMMIT');
@@ -189,7 +194,7 @@ export class Store {
   }
   setPhoto(id,bytes,mime){this.db.prepare('UPDATE profiles SET photo=?,photo_mime=?,photo_version=photo_version+1 WHERE user_id=?').run(bytes,mime,id);return this.user(id);}
   photo(id){const p=this.db.prepare('SELECT photo,photo_mime FROM profiles WHERE user_id=?').get(id);return p?.photo?{bytes:Buffer.from(p.photo),mime:p.photo_mime}:null;}
-  portrait(id,transparent=false){const p=this.db.prepare('SELECT portrait_mode,photo,photo_mime,avatar FROM profiles WHERE user_id=?').get(id);if(!p)return null;if(p.portrait_mode==='photo'&&p.photo)return {bytes:Buffer.from(p.photo),mime:p.photo_mime};return {bytes:Buffer.from(avatarSvg(JSON.parse(p.avatar),transparent)),mime:'image/svg+xml'};}
+  portrait(id,transparent=false){const p=this.db.prepare('SELECT portrait_mode,photo,photo_mime,avatar,avatar_portrait,avatar_portrait_key FROM profiles WHERE user_id=?').get(id);if(!p)return null;if(p.portrait_mode==='photo'&&p.photo)return {bytes:Buffer.from(p.photo),mime:p.photo_mime};const a=classicAvatar(JSON.parse(p.avatar));if(a.version===3)return {bytes:p.avatar_portrait?Buffer.from(p.avatar_portrait):defaultAvatarPortrait(a.base),mime:'image/png'};return {bytes:Buffer.from(avatarSvg(a,transparent)),mime:'image/svg+xml'};}
   progression(id){
     const cleared=this.db.prepare('SELECT level_id AS id,CASE WHEN handling=? THEN best_time END AS bestTime,best_points AS bestPoints,reward_coins AS rewardCoins FROM campaign_progress WHERE user_id=?').all(HANDLING_VERSION,id);
     const campaignChests=this.db.prepare("SELECT reason FROM economy_ledger WHERE user_id=? AND reason LIKE 'chest:%'").all(id).map(row=>row.reason.slice(6));

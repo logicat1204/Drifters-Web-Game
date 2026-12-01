@@ -1,0 +1,978 @@
+[
+  {
+    "file": "ankle_strap_sandal_high_heels.glb",
+    "bytes": 2654612,
+    "bounds": {
+      "min": [
+        -0.033623356372117996,
+        0.00002275963925058022,
+        -0.08752026408910751
+      ],
+      "max": [
+        0.029557183384895325,
+        0.18512235581874847,
+        0.10191492736339569
+      ],
+      "size": [
+        0.06318053975701332,
+        0.1850995961794979,
+        0.1894351914525032
+      ],
+      "center": [
+        -0.0020330864936113358,
+        0.09257255772899953,
+        0.007197331637144089
+      ]
+    },
+    "meta": {
+      "extras": {
+        "author": "hiirusama (https://sketchfab.com/hiirusama)",
+        "license": "CC-BY-SA-4.0 (http://creativecommons.org/licenses/by-sa/4.0/)",
+        "source": "https://sketchfab.com/3d-models/ankle-strap-sandal-high-heels-638c9446b11b47108c0619c5c6824869",
+        "title": "Ankle Strap Sandal High Heels"
+      },
+      "generator": "Sketchfab-15.0.0",
+      "version": "2.0"
+    },
+    "skins": 0,
+    "triangles": 40788
+  },
+  {
+    "file": "ballet_bodysuit_with_lace_and_stockings.glb",
+    "bytes": 2653924,
+    "bounds": {
+      "min": [
+        -18.971216201782227,
+        -0.8266968727111816,
+        -13.187731742858887
+      ],
+      "max": [
+        19.13138198852539,
+        156.2615203857422,
+        16.398265838623047
+      ],
+      "size": [
+        38.10259819030762,
+        157.08821725845337,
+        29.585997581481934
+      ],
+      "center": [
+        0.08008289337158203,
+        77.7174117565155,
+        1.60526704788208
+      ]
+    },
+    "meta": {
+      "extras": {
+        "author": "Roman Trusov (https://sketchfab.com/romantrusov)",
+        "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+        "source": "https://sketchfab.com/3d-models/ballet-bodysuit-with-lace-and-stockings-a16f46e446b141019d54beafdf42355a",
+        "title": "Ballet Bodysuit with Lace and Stockings"
+      },
+      "generator": "Sketchfab-17.8.0",
+      "version": "2.0"
+    },
+    "skins": 0,
+    "triangles": 12148
+  },
+  {
+    "file": "black mini dress.glb",
+    "bytes": 217616,
+    "bounds": {
+      "min": [
+        -6.658904075622559,
+        31.900344848632812,
+        -5.746408939361572
+      ],
+      "max": [
+        6.659151554107666,
+        60.68901443481445,
+        5.470003604888916
+      ],
+      "size": [
+        13.318055629730225,
+        28.78866958618164,
+        11.216412544250488
+      ],
+      "center": [
+        0.00012373924255371094,
+        46.29467964172363,
+        -0.13820266723632812
+      ]
+    },
+    "meta": {
+      "generator": "Khronos glTF Blender I/O v5.0.21",
+      "version": "2.0"
+    },
+    "skins": 0,
+    "triangles": 7036
+  },
+  {
+    "file": "body_suit_-_clothing.glb",
+    "bytes": 702104,
+    "bounds": {
+      "min": [
+        -0.20393170416355133,
+        -0.0030453153885900974,
+        -0.09848912060260773
+      ],
+      "max": [
+        0.20393170416355133,
+        0.5475045442581177,
+        0.15889735519886017
+      ],
+      "size": [
+        0.40786340832710266,
+        0.5505498596467078,
+        0.2573864758014679
+      ],
+      "center": [
+        0,
+        0.2722296144347638,
+        0.03020411729812622
+      ]
+    },
+    "meta": {
+      "extras": {
+        "author": "VR Avatars (https://sketchfab.com/VR_Avatars)",
+        "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+        "source": "https://sketchfab.com/3d-models/body-suit-clothing-acacfebcbee24633a6d42ba2f47deb79",
+        "title": "Body Suit - Clothing"
+      },
+      "generator": "Sketchfab-16.31.0",
+      "version": "2.0"
+    },
+    "skins": 0,
+    "triangles": 2432
+  },
+  {
+    "file": "cheerleader_goth.glb",
+    "bytes": 773676,
+    "bounds": {
+      "min": [
+        -266.2962341308594,
+        155.73585510253906,
+        -174.4580535888672
+      ],
+      "max": [
+        246.43951416015625,
+        1616.55029296875,
+        139.01715087890625
+      ],
+      "size": [
+        512.7357482910156,
+        1460.814437866211,
+        313.47520446777344
+      ],
+      "center": [
+        -9.928359985351562,
+        886.1430740356445,
+        -17.72045135498047
+      ]
+    },
+    "meta": {
+      "extras": {
+        "author": "Androkumura (https://sketchfab.com/Androkumura)",
+        "license": "CC-BY-NC-ND-4.0 (http://creativecommons.org/licenses/by-nc-nd/4.0/)",
+        "source": "https://sketchfab.com/3d-models/cheerleader-goth-7aa51ab39c2945889af92d900b44e540",
+        "title": "Cheerleader Goth"
+      },
+      "generator": "Sketchfab-12.68.0",
+      "version": "2.0"
+    },
+    "skins": 0,
+    "triangles": 24917
+  },
+  {
+    "file": "cine_games_wommens_reglan_cut__sew_dress.glb",
+    "bytes": 6910280,
+    "bounds": {
+      "min": [
+        -5.021513938903809,
+        6.947939872741699,
+        -1.375144362449646
+      ],
+      "max": [
+        5.026295185089111,
+        13.845515251159668,
+        1.2337746620178223
+      ],
+      "size": [
+        10.04780912399292,
+        6.897575378417969,
+        2.6089190244674683
+      ],
+      "center": [
+        0.002390623092651367,
+        10.396727561950684,
+        -0.07068485021591187
+      ]
+    },
+    "meta": {
+      "extras": {
+        "author": "AJITHKUMARAP (https://sketchfab.com/AJITHKUMARAP)",
+        "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+        "source": "https://sketchfab.com/3d-models/cine-games-wommens-reglan-cut-sew-dress-debeb76fcadc40c79e015c6668880518",
+        "title": "Cine Games Wommens Reglan Cut & Sew Dress"
+      },
+      "generator": "Sketchfab-16.45.0",
+      "version": "2.0"
+    },
+    "skins": 0,
+    "triangles": 89904
+  },
+  {
+    "file": "classic_high_heel_pumps.glb",
+    "bytes": 1948304,
+    "bounds": {
+      "min": [
+        -2.822568893432617,
+        -4.624265670776367,
+        10.441983222961426
+      ],
+      "max": [
+        9.255544662475586,
+        4.845754146575928,
+        21.010393142700195
+      ],
+      "size": [
+        12.078113555908203,
+        9.470019817352295,
+        10.56840991973877
+      ],
+      "center": [
+        3.2164878845214844,
+        0.11074423789978027,
+        15.72618818283081
+      ]
+    },
+    "meta": {
+      "extras": {
+        "author": "Andrey (https://sketchfab.com/Earl_1)",
+        "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+        "source": "https://sketchfab.com/3d-models/classic-high-heel-pumps-e968fd35a2f1474996bc1536ae85970f",
+        "title": "Classic high heel pumps"
+      },
+      "generator": "Sketchfab-12.66.0",
+      "version": "2.0"
+    },
+    "skins": 0,
+    "triangles": 65042
+  },
+  {
+    "file": "corset.glb",
+    "bytes": 3370072,
+    "bounds": {
+      "min": [
+        -0.6935957670211792,
+        -0.9778766632080078,
+        -0.6668283939361572
+      ],
+      "max": [
+        0.748049259185791,
+        0.961212694644928,
+        0.4856692850589752
+      ],
+      "size": [
+        1.4416450262069702,
+        1.9390893578529358,
+        1.1524976789951324
+      ],
+      "center": [
+        0.027226746082305908,
+        -0.008331984281539917,
+        -0.090579554438591
+      ]
+    },
+    "meta": {
+      "extras": {
+        "author": "Ahmed.Saadi (https://sketchfab.com/Ahmed.Saadi)",
+        "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+        "source": "https://sketchfab.com/3d-models/corset-52f7a8abd33b4af1ad49cdfdae6eaa32",
+        "title": "CORSET"
+      },
+      "generator": "Sketchfab-15.30.0",
+      "version": "2.0"
+    },
+    "skins": 0,
+    "triangles": 6849
+  },
+  {
+    "file": "criss_cross_dress_-_ngchipv.glb",
+    "bytes": 10336192,
+    "bounds": {
+      "min": [
+        -1.852400779724121,
+        7.387384414672852,
+        -1.4068976640701294
+      ],
+      "max": [
+        1.8281296491622925,
+        16.74114990234375,
+        1.2985758781433105
+      ],
+      "size": [
+        3.6805304288864136,
+        9.353765487670898,
+        2.70547354221344
+      ],
+      "center": [
+        -0.012135565280914307,
+        12.0642671585083,
+        -0.054160892963409424
+      ]
+    },
+    "meta": {
+      "extras": {
+        "author": "Ngchipv (https://sketchfab.com/ngchipv)",
+        "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+        "source": "https://sketchfab.com/3d-models/criss-cross-dress-ngchipv-5a3b8788f9794ddfa0732c92116c3615",
+        "title": "Criss Cross Dress - Ngchipv"
+      },
+      "generator": "Sketchfab-15.12.0",
+      "version": "2.0"
+    },
+    "skins": 0,
+    "triangles": 4038
+  },
+  {
+    "file": "curvy_sandal_high_heels.glb",
+    "bytes": 4057600,
+    "bounds": {
+      "min": [
+        -0.05074691399931908,
+        0.000053522177040576935,
+        -0.0965099036693573
+      ],
+      "max": [
+        0.04179694131016731,
+        0.18655945360660553,
+        0.11758258193731308
+      ],
+      "size": [
+        0.09254385530948639,
+        0.18650593142956495,
+        0.21409248560667038
+      ],
+      "center": [
+        -0.004474986344575882,
+        0.09330648789182305,
+        0.01053633913397789
+      ]
+    },
+    "meta": {
+      "extras": {
+        "author": "hiirusama (https://sketchfab.com/hiirusama)",
+        "license": "CC-BY-SA-4.0 (http://creativecommons.org/licenses/by-sa/4.0/)",
+        "source": "https://sketchfab.com/3d-models/curvy-sandal-high-heels-46fdfdbbc6984d73b7a789734d8242a0",
+        "title": "Curvy Sandal High Heels"
+      },
+      "generator": "Sketchfab-15.0.0",
+      "version": "2.0"
+    },
+    "skins": 0,
+    "triangles": 141692
+  },
+  {
+    "file": "dolphin_pants_set.glb",
+    "bytes": 4660608,
+    "bounds": {
+      "min": [
+        -0.34450680017471313,
+        -0.014452691189944744,
+        -0.2165527194738388
+      ],
+      "max": [
+        0.34563031792640686,
+        0.9809891581535339,
+        0.2317042499780655
+      ],
+      "size": [
+        0.69013711810112,
+        0.9954418493434787,
+        0.4482569694519043
+      ],
+      "center": [
+        0.0005617588758468628,
+        0.4832682334817946,
+        0.007575765252113342
+      ]
+    },
+    "meta": {
+      "extras": {
+        "author": "gloomy_BBiyagi (https://sketchfab.com/gloomybbiyagi)",
+        "license": "SKETCHFAB Standard (https://sketchfab.com/licenses)",
+        "source": "https://sketchfab.com/3d-models/dolphin-pants-set-b922e052102f4379b7e2b56078132683",
+        "title": "Dolphin pants set"
+      },
+      "generator": "Sketchfab-0.8.0",
+      "version": "2.0"
+    },
+    "skins": 0,
+    "triangles": 23581
+  },
+  {
+    "file": "dress.glb",
+    "bytes": 2965224,
+    "bounds": {
+      "min": [
+        -0.1674925833940506,
+        0.5520011186599731,
+        -0.11233821511268616
+      ],
+      "max": [
+        0.1675986796617508,
+        1.4254910945892334,
+        0.2095569521188736
+      ],
+      "size": [
+        0.3350912630558014,
+        0.8734899759292603,
+        0.32189516723155975
+      ],
+      "center": [
+        0.000053048133850097656,
+        0.9887461066246033,
+        0.04860936850309372
+      ]
+    },
+    "meta": {
+      "extras": {
+        "author": "Toxic (https://sketchfab.com/wutianci)",
+        "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+        "source": "https://sketchfab.com/3d-models/dress-4d1707dc5d69400e93352598901768a7",
+        "title": "Dress"
+      },
+      "generator": "Sketchfab-15.13.0",
+      "version": "2.0"
+    },
+    "skins": 1,
+    "triangles": 10790
+  },
+  {
+    "file": "dress_05.glb",
+    "bytes": 8143080,
+    "bounds": {
+      "min": [
+        -0.1876155585050583,
+        0.14337950944900513,
+        -0.1411122977733612
+      ],
+      "max": [
+        0.1876145452260971,
+        1.444083333015442,
+        0.14420925080776215
+      ],
+      "size": [
+        0.3752301037311554,
+        1.3007038235664368,
+        0.28532154858112335
+      ],
+      "center": [
+        -5.066394805908203e-7,
+        0.7937314212322235,
+        0.00154847651720047
+      ]
+    },
+    "meta": {
+      "extras": {
+        "author": "lil_lunamoth (https://sketchfab.com/lil_lunamoth)",
+        "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+        "source": "https://sketchfab.com/3d-models/dress-05-762598da765c4ab19c5777ab9f4dcec8",
+        "title": "Dress 05"
+      },
+      "generator": "Sketchfab-17.14.0",
+      "version": "2.0"
+    },
+    "skins": 0,
+    "triangles": 136458
+  },
+  {
+    "file": "jeans_skirt.glb",
+    "bytes": 14536640,
+    "bounds": {
+      "min": [
+        -0.2917500138282776,
+        -0.2286359965801239,
+        -0.22463400661945343
+      ],
+      "max": [
+        0.30400100350379944,
+        0.2393600046634674,
+        0.24067999422550201
+      ],
+      "size": [
+        0.595751017332077,
+        0.4679960012435913,
+        0.46531400084495544
+      ],
+      "center": [
+        0.006125494837760925,
+        0.005362004041671753,
+        0.008022993803024292
+      ]
+    },
+    "meta": {
+      "extras": {
+        "author": "DaaGHrii (https://sketchfab.com/DaaGHrii)",
+        "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+        "source": "https://sketchfab.com/3d-models/jeans-skirt-99293cad48d74d09b7ed7edd0877d977",
+        "title": "Jeans Skirt"
+      },
+      "generator": "Sketchfab-0.17.0",
+      "version": "2.0"
+    },
+    "skins": 0,
+    "triangles": 10965
+  },
+  {
+    "file": "lace_up_cut_out_crop_top.glb",
+    "bytes": 4094804,
+    "bounds": {
+      "min": [
+        -0.15627500414848328,
+        -0.1683170050382614,
+        -0.16555100679397583
+      ],
+      "max": [
+        0.1575690060853958,
+        0.1990009993314743,
+        0.1405790001153946
+      ],
+      "size": [
+        0.3138440102338791,
+        0.3673180043697357,
+        0.3061300069093704
+      ],
+      "center": [
+        0.0006470009684562683,
+        0.015341997146606445,
+        -0.012486003339290619
+      ]
+    },
+    "meta": {
+      "extras": {
+        "author": "DaaGHrii (https://sketchfab.com/DaaGHrii)",
+        "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+        "source": "https://sketchfab.com/3d-models/lace-up-cut-out-crop-top-ac9734878adb43b0978727135256e3aa",
+        "title": "Lace up Cut out Crop Top"
+      },
+      "generator": "Sketchfab-0.10.0",
+      "version": "2.0"
+    },
+    "skins": 0,
+    "triangles": 5153
+  },
+  {
+    "file": "louboutin_hot_chick_high_heels.glb",
+    "bytes": 5802392,
+    "bounds": {
+      "min": [
+        -0.8612992763519287,
+        -0.8568763136863708,
+        -0.7820910215377808
+      ],
+      "max": [
+        0.5817959308624268,
+        0.5323466062545776,
+        -0.23900902271270752
+      ],
+      "size": [
+        1.4430952072143555,
+        1.3892229199409485,
+        0.5430819988250732
+      ],
+      "center": [
+        -0.13975167274475098,
+        -0.1622648537158966,
+        -0.5105500221252441
+      ]
+    },
+    "meta": {
+      "extras": {
+        "author": "GRACE W (https://sketchfab.com/g.aw.x)",
+        "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+        "source": "https://sketchfab.com/3d-models/louboutin-hot-chick-high-heels-7413b521b22946f8be325520b0ee9be7",
+        "title": "Louboutin Hot Chick High Heels"
+      },
+      "generator": "Sketchfab-16.12.0",
+      "version": "2.0"
+    },
+    "skins": 0,
+    "triangles": 72000
+  },
+  {
+    "file": "model.glb",
+    "bytes": 3990308,
+    "bounds": {
+      "min": [
+        -15.822416305541992,
+        121.72040557861328,
+        -16.574499130249023
+      ],
+      "max": [
+        15.80279541015625,
+        159.69422912597656,
+        10.04861068725586
+      ],
+      "size": [
+        31.625211715698242,
+        37.97382354736328,
+        26.623109817504883
+      ],
+      "center": [
+        -0.009810447692871094,
+        140.70731735229492,
+        -3.262944221496582
+      ]
+    },
+    "meta": {
+      "extras": {
+        "author": "arifin.cit.bd (https://sketchfab.com/arifin.cit.bd)",
+        "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+        "source": "https://sketchfab.com/3d-models/model-d5a2ca06677b49e78868350344752f94",
+        "title": "Model"
+      },
+      "generator": "Sketchfab-12.68.0",
+      "version": "2.0"
+    },
+    "skins": 0,
+    "triangles": 6703
+  },
+  {
+    "file": "pink_drawstring_hooded_sweatshirt.glb",
+    "bytes": 5022440,
+    "bounds": {
+      "min": [
+        -248.96800231933594,
+        764.0910034179688,
+        -147.5260009765625
+      ],
+      "max": [
+        254.26400756835938,
+        1478.8399658203125,
+        157.56900024414062
+      ],
+      "size": [
+        503.2320098876953,
+        714.7489624023438,
+        305.0950012207031
+      ],
+      "center": [
+        2.6480026245117188,
+        1121.4654846191406,
+        5.0214996337890625
+      ]
+    },
+    "meta": {
+      "extras": {
+        "author": "Style3D CG (https://sketchfab.com/Style3DMeta)",
+        "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+        "source": "https://sketchfab.com/3d-models/pink-drawstring-hooded-sweatshirt-fd03f442026f4252b2507dda53bba564",
+        "title": "Pink Drawstring Hooded Sweatshirt"
+      },
+      "generator": "Sketchfab-15.55.0",
+      "version": "2.0"
+    },
+    "skins": 0,
+    "triangles": 109770
+  },
+  {
+    "file": "pink_gingham_circle_skirt.glb",
+    "bytes": 7710980,
+    "bounds": {
+      "min": [
+        -1.3544074296951294,
+        0.5521030426025391,
+        -0.28548651933670044
+      ],
+      "max": [
+        -0.6123315691947937,
+        1.2238051891326904,
+        0.21516555547714233
+      ],
+      "size": [
+        0.7420758605003357,
+        0.6717021465301514,
+        0.5006520748138428
+      ],
+      "center": [
+        -0.9833694994449615,
+        0.8879541158676147,
+        -0.03516048192977905
+      ]
+    },
+    "meta": {
+      "extras": {
+        "author": "Digital Dressmaker (https://sketchfab.com/digitaldressmaker)",
+        "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+        "source": "https://sketchfab.com/3d-models/pink-gingham-circle-skirt-1d531981c37148eb97f1fbadaa160470",
+        "title": "Pink Gingham Circle Skirt"
+      },
+      "generator": "Sketchfab-15.40.0",
+      "version": "2.0"
+    },
+    "skins": 0,
+    "triangles": 131964
+  },
+  {
+    "file": "pocolov_bottoms_pants_01.glb",
+    "bytes": 6902720,
+    "bounds": {
+      "min": [
+        -115.75296783447266,
+        45.049068450927734,
+        -91.28123474121094
+      ],
+      "max": [
+        115.75296783447266,
+        717.1820068359375,
+        74.27132415771484
+      ],
+      "size": [
+        231.5059356689453,
+        672.1329383850098,
+        165.55255889892578
+      ],
+      "center": [
+        0,
+        381.1155376434326,
+        -8.504955291748047
+      ]
+    },
+    "meta": {
+      "extras": {
+        "author": "pocolov (https://sketchfab.com/pocolov)",
+        "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+        "source": "https://sketchfab.com/3d-models/pocolov-bottoms-pants-01-47de6f92d78942259f90738b194cef9f",
+        "title": "Pocolov Bottoms Pants 01"
+      },
+      "generator": "Sketchfab-12.67.0",
+      "version": "2.0"
+    },
+    "skins": 0,
+    "triangles": 1742
+  },
+  {
+    "file": "roxanne_high_heel_boots.glb",
+    "bytes": 8027240,
+    "bounds": {
+      "min": [
+        -0.12365599721670151,
+        -0.00011000000085914508,
+        -0.09013199806213379
+      ],
+      "max": [
+        0.12365599721670151,
+        0.5096970200538635,
+        0.09200199693441391
+      ],
+      "size": [
+        0.24731199443340302,
+        0.5098070200547227,
+        0.1821339949965477
+      ],
+      "center": [
+        0,
+        0.2547935100265022,
+        0.0009349994361400604
+      ]
+    },
+    "meta": {
+      "extras": {
+        "author": "raulbila95 (https://sketchfab.com/raulbila95)",
+        "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+        "source": "https://sketchfab.com/3d-models/roxanne-high-heel-boots-240d152e72704404ae3c1c0ef58da7c3",
+        "title": "Roxanne High Heel Boots"
+      },
+      "generator": "Sketchfab-15.0.0",
+      "version": "2.0"
+    },
+    "skins": 0,
+    "triangles": 257129.33333333334
+  },
+  {
+    "file": "sailor_uniform.glb",
+    "bytes": 4177636,
+    "bounds": {
+      "min": [
+        -1.005776286125183,
+        0.6964191794395447,
+        -4.568841457366943
+      ],
+      "max": [
+        -0.4668494164943695,
+        1.290974736213684,
+        -4.223841667175293
+      ],
+      "size": [
+        0.5389268696308136,
+        0.5945555567741394,
+        0.3449997901916504
+      ],
+      "center": [
+        -0.7363128513097763,
+        0.9936969578266144,
+        -4.396341562271118
+      ]
+    },
+    "meta": {
+      "extras": {
+        "author": "gloomy_BBiyagi (https://sketchfab.com/gloomybbiyagi)",
+        "license": "SKETCHFAB Standard (https://sketchfab.com/licenses)",
+        "source": "https://sketchfab.com/3d-models/sailor-uniform-1bfe6bbcee8a4cbdaf76965ca2056733",
+        "title": "Sailor uniform"
+      },
+      "generator": "Sketchfab-0.8.0",
+      "version": "2.0"
+    },
+    "skins": 0,
+    "triangles": 20368
+  },
+  {
+    "file": "sweater dress.glb",
+    "bytes": 1691928,
+    "bounds": {
+      "min": [
+        -19.295896530151367,
+        -0.14368343353271484,
+        -5.970876216888428
+      ],
+      "max": [
+        19.295896530151367,
+        60.853973388671875,
+        5.358570098876953
+      ],
+      "size": [
+        38.591793060302734,
+        60.99765682220459,
+        11.32944631576538
+      ],
+      "center": [
+        0,
+        30.35514497756958,
+        -0.3061530590057373
+      ]
+    },
+    "meta": {
+      "generator": "Khronos glTF Blender I/O v5.0.21",
+      "version": "2.0"
+    },
+    "skins": 0,
+    "triangles": 3924
+  },
+  {
+    "file": "swimsuit_black.glb",
+    "bytes": 90940,
+    "bounds": {
+      "min": [
+        -0.1813841462135315,
+        0.951227605342865,
+        -0.14207591116428375
+      ],
+      "max": [
+        0.17859672009944916,
+        1.6671053171157837,
+        0.10246417671442032
+      ],
+      "size": [
+        0.35998086631298065,
+        0.7158777117729187,
+        0.24454008787870407
+      ],
+      "center": [
+        -0.0013937130570411682,
+        1.3091664612293243,
+        -0.019805867224931717
+      ]
+    },
+    "meta": {
+      "extras": {
+        "author": "samsikua (https://sketchfab.com/samsikua)",
+        "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+        "source": "https://sketchfab.com/3d-models/swimsuit-black-bd743321d7184ca6b2bfea874f2fb0e2",
+        "title": "Swimsuit black"
+      },
+      "generator": "Sketchfab-13.37.1",
+      "version": "2.0"
+    },
+    "skins": 0,
+    "triangles": 2201
+  },
+  {
+    "file": "underwear.glb",
+    "bytes": 7802464,
+    "bounds": {
+      "min": [
+        -0.1691804975271225,
+        0.8551003932952881,
+        -0.13437508046627045
+      ],
+      "max": [
+        0.1691804975271225,
+        1.5346534252166748,
+        0.1449568122625351
+      ],
+      "size": [
+        0.338360995054245,
+        0.6795530319213867,
+        0.27933189272880554
+      ],
+      "center": [
+        0,
+        1.1948769092559814,
+        0.005290865898132324
+      ]
+    },
+    "meta": {
+      "extras": {
+        "author": "MeroJ (https://sketchfab.com/MeroJin)",
+        "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+        "source": "https://sketchfab.com/3d-models/underwear-c3d100ca59a7475cb5034755ad2a09a1",
+        "title": "Underwear"
+      },
+      "generator": "Sketchfab-16.12.0",
+      "version": "2.0"
+    },
+    "skins": 0,
+    "triangles": 4189
+  },
+  {
+    "file": "woman_shoes_-_3d_design_exercise.glb",
+    "bytes": 25737544,
+    "bounds": {
+      "min": [
+        -0.0010660000843927264,
+        0.0010710000060498714,
+        -0.03416700288653374
+      ],
+      "max": [
+        0.2214670032262802,
+        0.1595030128955841,
+        0.047315001487731934
+      ],
+      "size": [
+        0.22253300331067294,
+        0.15843201288953424,
+        0.08148200437426567
+      ],
+      "center": [
+        0.11020050157094374,
+        0.08028700645081699,
+        0.006573999300599098
+      ]
+    },
+    "meta": {
+      "extras": {
+        "author": "Arsutoria - The Workshop School (https://sketchfab.com/arsutoriaschool)",
+        "license": "CC-BY-NC-4.0 (http://creativecommons.org/licenses/by-nc/4.0/)",
+        "source": "https://sketchfab.com/3d-models/woman-shoes-3d-design-exercise-a5f68bdb62264d7f88f5f18cec35a69a",
+        "title": "Woman shoes - 3D design exercise"
+      },
+      "generator": "Sketchfab-15.1.0",
+      "version": "2.0"
+    },
+    "skins": 0,
+    "triangles": 281519
+  }
+]

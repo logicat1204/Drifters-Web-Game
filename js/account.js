@@ -1,6 +1,9 @@
 import {ALL_CARS as CARS,ALL_TRACKS as TRACKS,STARTER_CARS,CAR_PROFILES} from './sim.mjs';
 import {AVATAR_OPTIONS,DEFAULT_AVATAR,avatarOptions,defaultAvatar,cosmeticId,installCosmetics,renderableAvatar,animeAvatar,ANIME_RIG} from './avatar.mjs';
+import {classicAvatar} from './avatar.mjs';
 import {AvatarEditor} from './avatar-editor.js';
+
+import {defaultAvatar3D,toAvatar3D,avatar3DSelectionKey} from './avatar-3d.mjs';
 import {FOCUS_TYPES} from './focus.mjs';
 const $=id=>document.getElementById(id),time=s=>{const ms=Math.floor(s*1000);return `${Math.floor(ms/60000)}′${String(Math.floor(ms/1000)%60).padStart(2,'0')}″${String(ms%1000).padStart(3,'0')}`;};
 const label={base:'BASE',skin:'TONO DE PIEL',hair:'CABELLO',hairColor:'COLOR DEL CABELLO',eyes:'OJOS',mouth:'LABIOS',outfit:'ROPA',outfitColor:'COLOR DE ROPA',accessory:'ACCESORIO',makeup:'MAQUILLAJE',bottom:'ROPA INFERIOR',bottomColor:'COLOR INFERIOR'};
@@ -37,7 +40,7 @@ export class AccountClient {
     for(const id of ['records-track','records-car','records-source','records-weather','records-day','records-transmission'])$(id).onchange=()=>this.loadRecords();
     $('records-refresh').onclick=()=>this.loadRecords();$('auth-retry').onclick=()=>this.init();
     $('account-panel').addEventListener('keydown',e=>{if(e.code==='Escape'&&this.user?.onboarded){e.stopPropagation();this.close();}if(e.key==='Tab'){const focus=[...$('account-panel').querySelectorAll('button,input,select')].filter(x=>!x.disabled&&x.getClientRects().length);if(e.shiftKey&&document.activeElement===focus[0]){e.preventDefault();focus.at(-1)?.focus();}else if(!e.shiftKey&&document.activeElement===focus.at(-1)){e.preventDefault();focus[0]?.focus();}}});
-    this.avatarEditor=new AvatarEditor(this);this.mode('login');this.init();
+    this.avatarEditor=new AvatarEditor(this);this.avatar3DEditor={hide(){}};this.mode('login');this.init();
   }
   async request(url,options={}){const response=await fetch(url,{...options,headers:{...(options.body?{'Content-Type':'application/json'}:{}),...(this.csrf?{'X-CSRF-Token':this.csrf}:{}),...options.headers}});let data;try{data=await response.json();}catch{throw Error('El servidor no respondió. Revisa que JUGAR.bat siga abierto.');}if(!response.ok){if(response.status===401&&url!=='/api/login'&&url!=='/api/profile/email'){this.user=null;this.csrf=null;this.close(true);this.renderIdentity();this.callbacks.onSessionLost?.();}const error=Error(data.error||'No se pudo completar la acción.');error.status=response.status;throw error;}return data;}
   async refreshCatalog(){const data=await this.request('/api/avatar/catalog');installCosmetics(data.items.filter(i=>i.pack));}
@@ -122,6 +125,7 @@ export class AccountClient {
     this.background=options[(current+direction+options.length)%options.length];this.renderBackground();
   }
   portraitPreview(avatar,transparent=false){
+    if(avatar.version===3)return '/assets/avatars/3d/default-'+avatar.base+'.png';
     const params=new URLSearchParams(avatar);params.delete('version');if(transparent)params.set('transparent','1');return '/api/avatar/preview?'+params;
   }
   renderCosmetics(gallery){
@@ -143,7 +147,7 @@ export class AccountClient {
       button.append(image,name);grid.append(button);
     }
   }
-  open(first=false){if(!this.user)return;this.previousFocus=document.activeElement;$('account-panel').classList.remove('hidden');$('license-overlay').classList.remove('hidden');$('account-title').textContent=first?'TU PRIMERA LICENCIA.':'TU LICENCIA.';$('profile-username').textContent='@'+this.user.username;$('profile-display-name').value=this.user.displayName;this.showCarOptions();$('link-email-open').classList.toggle('hidden',this.user.hasEmail);this.background=this.user.licenseBackground;$('portrait-mode').value=this.user.portraitMode;this.selectedFocus=this.user.focusType;this.focusNote();this.draft=this.user.avatar.rig==='portrait-v2'?renderableAvatar(this.user.avatar):animeAvatar(this.user.avatar);this.baseDrafts={};this.avatarEditor.formatDrafts={};this.refreshAvatarOptions();$('profile-status').textContent=first?'Confirma tu nombre, personaliza tu retrato y elige tu coche inicial.':'';this.tab('profile');this.renderBackground();$('profile-display-name').focus({preventScroll:true});$('account-panel').scrollTop=0;}
+  open(first=false){if(!this.user)return;this.avatar3DEditor.hide();this.previousFocus=document.activeElement;$('account-panel').classList.remove('hidden');$('license-overlay').classList.remove('hidden');$('account-title').textContent=first?'TU PRIMERA LICENCIA.':'TU LICENCIA.';$('profile-username').textContent='@'+this.user.username;$('profile-display-name').value=this.user.displayName;this.showCarOptions();$('link-email-open').classList.toggle('hidden',this.user.hasEmail);this.background=this.user.licenseBackground;$('portrait-mode').value=this.user.portraitMode;this.selectedFocus=this.user.focusType;this.focusNote();this.draft=classicAvatar(this.user.avatar);this.baseDrafts={};this.formatDrafts={};this.refreshAvatarOptions();$('profile-status').textContent=first?'Confirma tu nombre, personaliza tu retrato y elige tu coche inicial.':'';this.tab('profile');this.renderBackground();$('profile-display-name').focus({preventScroll:true});$('account-panel').scrollTop=0;}
   showCarOptions(){
     const select=$('profile-car'),choosing=!this.user.onboarded&&!this.user.cars.length;
     $('profile-starter').classList.toggle('hidden',!choosing);
@@ -174,22 +178,34 @@ export class AccountClient {
     $('profile-focus-dialog').showModal();
   }
   focusNote(){$('profile-focus-name').textContent=(FOCUS_TYPES[this.selectedFocus]||FOCUS_TYPES.balance).name;}
-  changeBase(base){this.baseDrafts??={};this.baseDrafts[(this.draft.rig||'portrait-v2')+this.draft.base]={...this.draft};const {skin,hairColor,outfitColor}=this.draft;this.draft=this.baseDrafts[(this.draft.rig||ANIME_RIG)+base]?{...this.baseDrafts[(this.draft.rig||ANIME_RIG)+base]}:{...(this.draft.rig===ANIME_RIG?animeAvatar({base}):{...defaultAvatar(base),rig:'portrait-v2'}),skin,hairColor,outfitColor};this.refreshAvatarOptions();}
-  close(force=false){if(!force&&!this.user?.onboarded)return;for(const id of ['profile-focus-dialog','link-email-dialog','cosmetic-dialog'])$(id).close();$('account-panel').classList.add('hidden');$('license-overlay').classList.add('hidden');this.previousFocus?.focus();}
+  changeBase(base){this.baseDrafts??={};const rig=this.draft.rig||'portrait-v2';this.baseDrafts[rig+this.draft.base]={...this.draft};const {skin,hairColor,outfitColor}=this.draft;this.draft=this.baseDrafts[rig+base]||{...(this.draft.version===3?defaultAvatar3D(base):rig===ANIME_RIG?animeAvatar({base}):{...defaultAvatar(base),rig:'portrait-v2'}),skin,hairColor,outfitColor};this.refreshAvatarOptions();}
+  setAvatarFormat(rig){this.formatDrafts??={};this.formatDrafts[(this.draft.rig||'portrait-v2')+this.draft.base]={...this.draft};const base=this.draft.base;this.draft=this.formatDrafts[rig+base]||(rig==='vrm-v1'?defaultAvatar3D(base):rig===ANIME_RIG?animeAvatar({base}):{...defaultAvatar(base),rig:'portrait-v2'});this.refreshAvatarOptions();this.preview();}
+  close(force=false){if(!force&&!this.user?.onboarded)return;if(this.savingProfile&&!force)return;this.avatar3DEditor.hide();for(const id of ['profile-focus-dialog','link-email-dialog','cosmetic-dialog'])$(id).close();$('account-panel').classList.add('hidden');$('license-overlay').classList.add('hidden');this.previousFocus?.focus();}
   tab(tab){if(!this.user?.onboarded&&tab==='records')return;document.querySelectorAll('[data-license-tab]').forEach(b=>{b.setAttribute('aria-selected',String(b.dataset.licenseTab===tab));b.disabled=!this.user.onboarded&&b.dataset.licenseTab==='records';});$('license-profile').classList.toggle('hidden',tab!=='profile');$('license-records').classList.toggle('hidden',tab!=='records');if(tab==='records')this.loadRecords();}
-  preview(){const photo=$('portrait-mode').value==='photo';$('avatar-options').classList.toggle('hidden',photo);$('photo-options').classList.toggle('hidden',!photo);$('profile-preview').src=photo?(this.user.hasPhoto?'/api/profile/photo?v='+this.user.photoVersion:'/assets/avatars/v2/base-male.png'):this.portraitPreview(this.draft,this.backgroundReady);this.avatarEditor?.render();$('license-pilot-name').textContent=$('profile-display-name').value||this.user?.displayName||'Tu piloto';$('license-pilot-car').textContent=(CARS.find(c=>c.id===(this.user?.defaultCar||'ae86'))?.code||'AE86');}
+  preview(){const photo=$('portrait-mode').value==='photo',three=this.draft.version===3&&!photo;$('avatar-options').classList.toggle('hidden',photo);$('photo-options').classList.toggle('hidden',!photo);$('profile-preview').src=photo?(this.user.hasPhoto?'/api/profile/photo?v='+this.user.photoVersion:'/assets/avatars/v2/base-male.png'):this.draft.version===3&&this.user.avatar.version===3?this.user.portraitUrl:this.portraitPreview(this.draft,this.backgroundReady);this.avatarEditor.root.classList.toggle('hidden',photo||three);if(three)this.avatar3DEditor.render();else{if(this.avatar3DEditor.canvas)this.avatar3DEditor.hide();if(!photo)this.avatarEditor.render();}$('license-pilot-name').textContent=$('profile-display-name').value||this.user?.displayName||'Tu piloto';$('license-pilot-car').textContent=(CARS.find(c=>c.id===(this.user?.defaultCar||'ae86'))?.code||'AE86');}
   async uploadPhoto(){const file=$('profile-photo').files[0];if(!file)return;$('profile-save').disabled=true;$('profile-status').textContent='Preparando foto…';try{if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>8*1024*1024)throw Error('Elige una foto PNG, JPEG o WebP de hasta 8 MB.');const bitmap=await createImageBitmap(file);if(bitmap.width>12000||bitmap.height>12000){bitmap.close();throw Error('La imagen es demasiado grande.');}const canvas=document.createElement('canvas');canvas.width=512;canvas.height=640;const ctx=canvas.getContext('2d');ctx.fillStyle='#273c43';ctx.fillRect(0,0,512,640);const scale=Math.max(512/bitmap.width,640/bitmap.height),w=bitmap.width*scale,h=bitmap.height*scale;ctx.drawImage(bitmap,(512-w)/2,(640-h)/2,w,h);bitmap.close();const data=await this.request('/api/profile/photo',{method:'POST',body:JSON.stringify({image:canvas.toDataURL('image/jpeg',.86)})});this.user=data.user;this.renderIdentity();this.preview();$('profile-status').textContent='Foto cargada. Guarda tu perfil para usarla.';}catch(error){$('profile-status').textContent=error.message;}finally{$('profile-save').disabled=false;$('profile-photo').value='';}}
   async saveProfile(){
+    if(this.savingProfile)return;
     $('profile-save').disabled=true;
-    const first=!this.user.onboarded,car=$('profile-car');
-    const values={displayName:$('profile-display-name').value,focusType:this.selectedFocus,portraitMode:$('portrait-mode').value,avatar:this.draft,licenseBackground:this.background,complete:true};
+    const userId=this.user.id,first=!this.user.onboarded,car=$('profile-car');
+    const values={displayName:$('profile-display-name').value,focusType:this.selectedFocus,portraitMode:$('portrait-mode').value,avatar:{...this.draft},licenseBackground:this.background,complete:true};
     if(!car.disabled)values.defaultCar=car.value;
     try{
+      this.savingProfile=true;$('profile-form').inert=true;$('account-logout').disabled=true;
+      if(values.avatar.version===3&&values.portraitMode==='avatar'){
+        $('profile-status').textContent='Preparando tu retrato 3D…';
+        try{values.avatarPortrait=await this.avatar3DEditor.capture(values.avatar);}catch(error){if(!this.user.avatarPortraitReady||this.user.avatar.version!==3||avatar3DSelectionKey(values.avatar)!==avatar3DSelectionKey(this.user.avatar))throw error;}
+      }
+      // Photo mode keeps the saved character recipe if it has not been rendered.
+      if(values.portraitMode==='photo'&&values.avatar.version===3)values.avatar=this.user.avatar;
+      if(this.user?.id!==userId)throw Error('La sesión cambió. Abre de nuevo tu licencia.');
+      $('profile-status').textContent='Guardando tu licencia…';
       const data=await this.request('/api/profile',{method:'PATCH',body:JSON.stringify(values)});
-      this.accept(data);$('profile-status').textContent='Licencia guardada.';this.close();
+      if(this.user?.id!==userId)return;
+      this.savingProfile=false;this.accept(data);$('profile-status').textContent='Licencia guardada.';this.close();
       if(first&&data.user.onboarded)this.callbacks.onWelcome?.(data.user);
     }catch(error){$('profile-status').textContent=error.message;}
-    finally{$('profile-save').disabled=false;}
+    finally{this.savingProfile=false;$('profile-form').inert=false;$('profile-save').disabled=false;$('account-logout').disabled=false;}
   }
   preferences(values){const id=this.user?.id;if(!id)return Promise.resolve();this.preferenceTail=(this.preferenceTail||Promise.resolve()).then(async()=>{if(this.user?.id!==id)return;try{const data=await this.request('/api/profile',{method:'PATCH',body:JSON.stringify(values)});if(this.user?.id!==id)return;this.user=data.user;this.renderIdentity();this.callbacks.onPreferences?.(this.user);}catch(error){this.callbacks.onError?.('No se guardó tu selección: '+error.message);}});return this.preferenceTail;}
   async loadRecords(){const epoch=++this.recordRequest;$('records-status').textContent='Leyendo tiempos de los pilotos…';try{const q=new URLSearchParams({track:$('records-track').value,car:$('records-car').value,source:$('records-source').value,wet:$('records-weather').value,night:$('records-day').value,manual:$('records-transmission').value});const [board,mine]=await Promise.all([this.request('/api/records?'+q),this.request('/api/records/me')]);if(epoch!==this.recordRequest)return;
