@@ -9,7 +9,7 @@ import {Store,avatarSvg} from '../server/store.mjs';
 import {CAMPAIGN_STAGES} from '../js/campaign.mjs';
 import {MediaLibrary} from '../server/media.mjs';
 test('new cosmetic packs extend each existing rig, enforce server price and persist ownership independently',async()=>{
- const packs=new CosmeticPacks(path.resolve('.'));installCosmetics(await packs.reload());assert.deepEqual(packs.warnings,[]);assert.equal(packs.items.filter(item=>item.currency==='coins').length,10);const db=new Store(':memory:');
+ const packs=new CosmeticPacks(path.resolve('.'));installCosmetics(await packs.reload());assert.deepEqual(packs.warnings,[]);assert.ok(packs.items.filter(item=>item.currency==='coins').length>=10,'bundled packs and additional manager items load together');const db=new Store(':memory:');
  try{const a=await db.register('PackPilot24','password-24'),b=await db.register('OtherPack24','password-24');db.db.prepare('UPDATE wallets SET balance=1000 WHERE user_id=?').run(a.id);
   for(const item of packs.items){const base=item.bases[0],avatar={...defaultAvatar(base),[item.slot]:item.key};assert.equal(validateAvatar(avatar)[item.slot],item.key);assert.ok(avatarLayers(avatar).some(l=>l.url?.startsWith('/assets/shop/packs/')));assert.match(avatarSvg(avatar),/data:image\/png;base64/);}
   const item=packs.items.find(i=>i.slot==='outfit'&&i.bases[0]==='female');assert.throws(()=>db.updateProfile(a.id,{avatar:{...defaultAvatar('female'),outfit:item.key}}),/inventario/);const result=db.buy(a.id,'cosmetic',item.id);assert.equal(result.user.coins,1000-item.price);assert.equal(db.buy(a.id,'cosmetic',item.id).user.coins,result.user.coins);assert.ok(!db.user(b.id).cosmetics.includes(item.id));

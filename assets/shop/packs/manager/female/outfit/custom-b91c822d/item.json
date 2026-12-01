@@ -1,0 +1,16 @@
+{
+  "base": "female",
+  "rig": "portrait-v2-female",
+  "slot": "outfit",
+  "id": "female.outfit.custom-b91c822d",
+  "name": "Hawaiana",
+  "price": 1000,
+  "rarity": "legendary",
+  "layers": {
+    "color": "color.png",
+    "lines": "lines.png"
+  },
+  "currency": "coins",
+  "availableForSale": true,
+  "preview": "preview.png"
+}

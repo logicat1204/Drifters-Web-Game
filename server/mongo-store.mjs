@@ -1,6 +1,6 @@
 import {randomBytes,randomUUID,timingSafeEqual} from 'node:crypto';
 import {ALL_CARS,HANDLING_VERSION} from '../js/sim.mjs';
-import {COSMETICS,DEFAULT_AVATAR} from '../js/avatar.mjs';
+import {COSMETICS,DEFAULT_AVATAR,avatarInventory,animeAvatar} from '../js/avatar.mjs';
 import {campaignStage} from '../js/campaign.mjs';
 import {campaignEvent,campaignFocusUnlocks} from '../js/campaign-events.mjs';
 import {UPGRADES,VEHICLE_PARTS,stockBuild,validateBuild} from '../js/tuning.mjs';
@@ -27,7 +27,7 @@ export function pilotView(pilot){
     id:pilot._id,username:pilot.username,hasEmail:!!pilot.email,licenseBackground:p.license_background??null,createdAt:pilot.created_at,displayName:p.display_name,focusType:p.focus_type,
     avatar:p.avatar,portraitMode:p.portrait_mode,portraitUrl:portraitUrl(pilot._id,p.photo_version),photoVersion:p.photo_version,
     hasPhoto:p.has_photo,defaultCar:p.default_car,arcadeStage:p.arcade_stage,onboarded:!!p.onboarded,garage,coins:pilot.balance,
-    cars:pilot.cars.map(row=>row.car_id),cosmetics:pilot.inventory.map(row=>row.item_id),music:pilot.music.map(row=>row.song_id),
+    cars:pilot.cars.map(row=>row.car_id),cosmetics:avatarInventory(pilot.inventory.map(row=>row.item_id)),music:pilot.music.map(row=>row.song_id),
     chapterStories:pilot.stories.map(row=>row.chapter_id+':'+row.phase),campaignChests:pilot.chests||[],focusUnlocked:campaignFocusUnlocks(pilot.campaign.map(row=>row.level_id),pilot.chests||[]),
     campaign:pilot.campaign.map(row=>({id:row.level_id,bestTime:row.handling===HANDLING_VERSION?row.best_time:null,bestPoints:row.best_points,rewardCoins:row.reward_coins}))
   };
@@ -47,7 +47,7 @@ export class MongoStore {
     name=username(name);password(pass);
     const now=this.now(),salt=randomBytes(16).toString('hex'),hash=await derivePassword(pass,salt);
     const pilot={_id:randomUUID(),username:name,username_key:name.toLowerCase(),password_hash:hash.toString('hex'),salt,created_at:now,
-      profile:{display_name:name,avatar:DEFAULT_AVATAR,photo_version:0,portrait_mode:'avatar',has_photo:false,default_car:'ae86',arcade_stage:0,onboarded:0,focus_type:'balance'},
+      profile:{display_name:name,avatar:animeAvatar(),photo_version:0,portrait_mode:'avatar',has_photo:false,default_car:'ae86',arcade_stage:0,onboarded:0,focus_type:'balance'},
       balance:0,inventory:COSMETICS.filter(item=>item.starter).map(item=>({item_id:item.id,acquired_at:now})),
       cars:[],builds:[],parts:[],music:[],stories:[],campaign:[]};
     if(email!==null)pilot.email=email;

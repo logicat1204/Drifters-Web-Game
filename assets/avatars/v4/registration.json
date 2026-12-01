@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "canvas": [
+    512,
+    640
+  ],
+  "rig": "portrait-v4",
+  "poseFamily": "relaxed-front",
+  "neckPivot": [
+    256,
+    244
+  ],
+  "notes": "Todas las capas comparten lienzo y registro. Ropa superior e inferior separadas; racer y dress ocupan ambas ranuras."
+}

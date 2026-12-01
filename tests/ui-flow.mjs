@@ -17,11 +17,8 @@ const waitHidden=locator=>locator.waitFor({state:'hidden',timeout:15000});
 async function pageFor(){const ctx=await browser.newContext({viewport:{width:1280,height:800}});contexts.push(ctx);const page=await ctx.newPage();page.on('pageerror',error=>errors.push(error.message));await page.goto(base);await page.waitForFunction(()=>window.touge?.state.screen==='title');await page.keyboard.press('Enter');await page.locator('#auth-submit').waitFor({state:'visible'});await page.waitForFunction(()=>!document.getElementById('auth-submit').disabled);return page;}
 async function register(page,username,car='ae86',displayName=username){await page.locator('[data-auth-mode=register]').click();await page.locator('#auth-username').fill(username);await page.locator('#auth-email').fill(username.toLowerCase()+'@example.test');await page.locator('#auth-password').fill('DisposablePassword24');await page.locator('#auth-confirm').fill('DisposablePassword24');const registered=page.waitForResponse(r=>r.url().endsWith('/api/register')&&r.request().method()==='POST');await page.locator('#auth-submit').click();const response=await registered;assert.equal(response.status(),200,await response.text());await page.locator('#account-panel').waitFor({state:'visible'});await page.locator('#profile-display-name').fill(displayName);await page.locator('#profile-car').selectOption(car);}
 async function chooseCosmetic(page,slot,id){
-  const actions={hair:'cabello',accessory:'accesorios',eyes:'ojos',mouth:'labios',outfit:'ropa'};
-  await page.getByRole('button',{name:'Cambiar '+actions[slot],exact:true}).click();
-  await page.locator('#cosmetic-browse').click();
-  await page.locator('#cosmetic-grid [data-cosmetic="'+id+'"]').click();
-  await page.locator('#cosmetic-dialog form button').click();
+  await page.locator('#avatar-tab-'+slot).click();
+  await page.locator('[data-choice="'+slot+':'+id+'"]').click();
 }
 async function openLicense(page){if(await page.locator('#main-menu').isVisible())await page.locator('#main-menu-actions [data-action=profile]').click();else{await page.locator('#header [data-action=home]').click();await page.locator('#main-menu-actions [data-action=profile]').click();}}
 async function save(page){
@@ -31,14 +28,15 @@ async function save(page){
 }
 try{
   const host=await pageFor();await register(host,'ConceptPilot24','r32','Akina Runner');
+  await host.getByRole('combobox',{name:'Estilo de avatar'}).selectOption('portrait-v2');
   await chooseCosmetic(host,'hair','spiked');await chooseCosmetic(host,'accessory','cap');
-  await host.locator('#avatar-base').selectOption('female');
+  await host.getByRole('button',{name:'MUJER',exact:true}).click();
   assert.deepEqual(await host.locator('#avatar-hair option').evaluateAll(options=>options.map(o=>o.value)),['bob','long','ponytail','wavy']);
   assert.equal(await host.locator('#avatar-accessory option[value=cap]').count(),0);assert.equal(await host.locator('#avatar-hair').inputValue(),'bob');
-  await host.locator('#avatar-skin').selectOption('#a66e4f');await chooseCosmetic(host,'hair','ponytail');await chooseCosmetic(host,'eyes','soft');await chooseCosmetic(host,'mouth','defined');await chooseCosmetic(host,'outfit','hoodie');await chooseCosmetic(host,'accessory','glasses');
-  await host.locator('#avatar-base').selectOption('male');assert.equal(await host.locator('#avatar-hair').inputValue(),'spiked');assert.equal(await host.locator('#avatar-accessory').inputValue(),'cap');
+  await host.locator('[data-choice="skin:#a66e4f"]').click();await chooseCosmetic(host,'hair','ponytail');await chooseCosmetic(host,'eyes','soft');await chooseCosmetic(host,'mouth','defined');await chooseCosmetic(host,'outfit','hoodie');await chooseCosmetic(host,'accessory','glasses');
+  await host.getByRole('button',{name:'HOMBRE',exact:true}).click();assert.equal(await host.locator('#avatar-hair').inputValue(),'spiked');assert.equal(await host.locator('#avatar-accessory').inputValue(),'cap');
   await host.locator('#profile-preview').evaluate(img=>img.decode());await host.screenshot({path:path.join(root,'screenshots/licencia-avatar-hombre.png')});
-  await host.locator('#avatar-base').selectOption('female');assert.equal(await host.locator('#avatar-hair').inputValue(),'ponytail');assert.equal(await host.locator('#avatar-accessory').inputValue(),'glasses');assert.equal(await host.locator('#avatar-skin').inputValue(),'#a66e4f');
+  await host.getByRole('button',{name:'MUJER',exact:true}).click();assert.equal(await host.locator('#avatar-hair').inputValue(),'ponytail');assert.equal(await host.locator('#avatar-accessory').inputValue(),'glasses');assert.equal(await host.locator('#avatar-skin').inputValue(),'#a66e4f');
   await host.locator('#profile-preview').evaluate(img=>img.decode());await host.screenshot({path:path.join(root,'screenshots/licencia-avatar-editor.png')});await save(host);
   const me=await (await host.request.get(base+'/api/session')).json();assert.equal(me.user.defaultCar,'r32');assert.equal(me.user.avatar.base,'female');assert.equal(me.user.displayName,'Akina Runner');
   store.db.prepare('UPDATE wallets SET balance=850 WHERE user_id=?').run(me.user.id);store.buy(me.user.id,'car','mr2');

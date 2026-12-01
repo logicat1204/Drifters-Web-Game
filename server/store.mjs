@@ -6,7 +6,7 @@ import {promisify} from 'node:util';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {CARS,STARTER_CARS,ALL_CARS,HANDLING_VERSION,ALL_TRACKS as TRACKS} from '../js/sim.mjs';
-import {DEFAULT_AVATAR,defaultAvatar,validateAvatar,migrateAvatar,cosmeticId,avatarLayers,COSMETICS} from '../js/avatar.mjs';
+import {DEFAULT_AVATAR,defaultAvatar,validateAvatar,migrateAvatar,cosmeticId,avatarLayers,COSMETICS,avatarInventory,animeAvatar} from '../js/avatar.mjs';
 import {CAMPAIGN_CHAPTERS,campaignStage,stageAvailable,campaignReward,campaignReplayReward,campaignStages} from '../js/campaign.mjs';
 import {campaignChest,campaignEvent,campaignFocusUnlocks,canViewStory,chestAvailable,eventAvailable} from '../js/campaign-events.mjs';
 import {FOCUS_TYPES} from '../js/focus.mjs';
@@ -34,7 +34,7 @@ export function profileUpdate(current,data){
   const stage=data.arcadeStage??current.arcadeStage;
   if(!Number.isInteger(stage)||stage<0||stage>=TRACKS.length)throw Error('Etapa inválida.');
   const avatar=data.avatar===undefined?current.avatar:validateAvatar(data.avatar),owned=new Set(current.cosmetics);
-  for(const slot of ['hair','eyes','mouth','outfit','accessory','makeup'])if(!owned.has(cosmeticId(avatar.base,slot,avatar[slot])))throw Error('Ese cosmético no pertenece a tu inventario.');
+  for(const slot of ['hair','eyes','mouth','outfit','accessory','makeup',...(avatar.rig==='anime-v4'?['bottom']:[])])if(!owned.has(cosmeticId(avatar.base,slot,avatar[slot])))throw Error('Ese cosmético no pertenece a tu inventario.');
   const mode=data.portraitMode??current.portraitMode;
   if(!['avatar','photo'].includes(mode))throw Error('Elige foto o avatar.');
   if(mode==='photo'&&!current.hasPhoto)throw Error('Sube una foto antes de continuar.');
@@ -153,7 +153,7 @@ export class Store {
     const salt=randomBytes(16).toString('hex'),hash=await derivePassword(pass,salt),id=randomUUID();
     this.db.exec('BEGIN IMMEDIATE');try{
       this.db.prepare('INSERT INTO users(id,username,password_hash,salt,created_at,email) VALUES(?,?,?,?,?,?)').run(id,name,hash.toString('hex'),salt,this.now(),email);
-      this.db.prepare('INSERT INTO profiles(user_id,display_name,avatar) VALUES(?,?,?)').run(id,name,JSON.stringify(DEFAULT_AVATAR));
+      this.db.prepare('INSERT INTO profiles(user_id,display_name,avatar) VALUES(?,?,?)').run(id,name,JSON.stringify(animeAvatar()));
       this.db.prepare('INSERT INTO wallets(user_id) VALUES(?)').run(id);
       const grant=this.db.prepare('INSERT INTO inventory VALUES(?,?,?)');for(const item of COSMETICS)if(item.starter)grant.run(id,item.id,this.now());this.db.exec('COMMIT');
     }catch(error){this.db.exec('ROLLBACK');if(/users\.email/.test(error.message))throw duplicateEmail();if(/UNIQUE/.test(error.message))throw Object.assign(Error('Ese nombre de usuario ya está ocupado.'),{status:409});throw error;}return this.user(id);
@@ -193,7 +193,7 @@ export class Store {
   progression(id){
     const cleared=this.db.prepare('SELECT level_id AS id,CASE WHEN handling=? THEN best_time END AS bestTime,best_points AS bestPoints,reward_coins AS rewardCoins FROM campaign_progress WHERE user_id=?').all(HANDLING_VERSION,id);
     const campaignChests=this.db.prepare("SELECT reason FROM economy_ledger WHERE user_id=? AND reason LIKE 'chest:%'").all(id).map(row=>row.reason.slice(6));
-    return {chapterStories:this.db.prepare('SELECT chapter_id,phase FROM chapter_story_seen WHERE user_id=?').all(id).map(s=>s.chapter_id+':'+s.phase),music:this.db.prepare('SELECT song_id FROM owned_music WHERE user_id=?').all(id).map(s=>s.song_id),garage:this.garage(id),coins:this.db.prepare('SELECT balance FROM wallets WHERE user_id=?').get(id)?.balance||0,campaign:cleared,campaignChests,focusUnlocked:campaignFocusUnlocks(cleared.map(s=>s.id),campaignChests),cars:this.db.prepare('SELECT car_id FROM owned_cars WHERE user_id=?').all(id).map(c=>c.car_id),cosmetics:this.db.prepare('SELECT item_id FROM inventory WHERE user_id=?').all(id).map(c=>c.item_id)};
+    return {chapterStories:this.db.prepare('SELECT chapter_id,phase FROM chapter_story_seen WHERE user_id=?').all(id).map(s=>s.chapter_id+':'+s.phase),music:this.db.prepare('SELECT song_id FROM owned_music WHERE user_id=?').all(id).map(s=>s.song_id),garage:this.garage(id),coins:this.db.prepare('SELECT balance FROM wallets WHERE user_id=?').get(id)?.balance||0,campaign:cleared,campaignChests,focusUnlocked:campaignFocusUnlocks(cleared.map(s=>s.id),campaignChests),cars:this.db.prepare('SELECT car_id FROM owned_cars WHERE user_id=?').all(id).map(c=>c.car_id),cosmetics:avatarInventory(this.db.prepare('SELECT item_id FROM inventory WHERE user_id=?').all(id).map(c=>c.item_id))};
   }
   garage(id){
     const parts=this.db.prepare('SELECT car_id,part_id FROM owned_vehicle_parts WHERE user_id=? ORDER BY part_id').all(id),result={};
@@ -372,12 +372,22 @@ export class Store {
 const layerCache=new Map();
 export function avatarSvg(value,transparent=false){
   const layers=avatarLayers(value),defs=[],images=[];
+  if(value.rig==='anime-v4')defs.push('<clipPath id="head"><path d="M0 0h512v232H315l20 72H177l20-72H0z"/></clipPath><clipPath id="head-ponytail"><path d="M0 65h512v167H315l20 72H177l20-72H0z"/></clipPath><clipPath id="cuffs"><path d="M0 604h512v36H0z"/></clipPath><clipPath id="arms"><path d="M0 235h151l17 120-45 285H0zM361 235h151v405H389l-45-285z"/></clipPath><clipPath id="tank-female"><path d="M170 243Q256 270 342 243L358 410 339 532Q256 537 173 532L154 410z"/></clipPath><clipPath id="tank-male"><path d="M106 282 188 270Q201 302 256 302Q311 302 324 270L406 282 376 485 369 538H143L136 485z"/></clipPath><clipPath id="shirt-body"><path d="M0 220h512v302H0zM0 522h145v118H0zM367 522h145v118H367z"/></clipPath>');
+  if(value.rig==='anime-v4'){const female=value.base==='female',x=female?216:204,y=female?239:259,r=female?40:52;defs.push(`<clipPath id="neck-opening"><path clip-rule="evenodd" d="M0 0h512v640H0zM${x} ${y-22}h${r*2}v36h-${r*2}z"/></clipPath>`);}
   for(const [i,layer] of layers.entries()){
     const key=layer.id+':'+(layer.revision||''),file=layer.url?path.resolve(root,'.'+decodeURIComponent(layer.url)):path.join(root,'assets/avatars/v2/layers',layer.id+'.png');
     if(!file.startsWith(path.join(root,'assets')+path.sep))throw Error('Capa inválida.');
     if(!layerCache.has(key)){if(layerCache.size>512)layerCache.clear();try{layerCache.set(key,readFileSync(file).toString('base64'));}catch(error){if(layer.url)return avatarSvg(defaultAvatar(value.base==='female'?'female':'male'),transparent);throw error;}}
     if(layer.tint)defs.push(`<filter id="t${i}" color-interpolation-filters="sRGB"><feFlood flood-color="${layer.tint}"/><feComposite in2="SourceAlpha" operator="in"/></filter>`);
-    images.push(`<image width="512" height="640" href="data:image/png;base64,${layerCache.get(key)}"${layer.tint?` filter="url(#t${i})"`:''}/>`);
+    const original=layer.material==='fabric'?'#344750':layer.id.endsWith('/body')||layer.id.endsWith('/head')?'#dcb28c':layer.id.includes('/hair-')?'#242730':'#344750';
+    const tone=layer.tone&&layer.tone!==original;
+    if(tone){
+      const rgb=layer.tone.slice(1).match(/../g).map(n=>parseInt(n,16)/255);
+      const skin=original==='#dcb28c';
+      const matrix=skin?rgb.flatMap((v,j)=>[...rgb.map((_,k)=>k===j?v/[220/255,178/255,140/255][j]:0),0,0]):rgb.flatMap(v=>[.2126*.8,.7152*.8,.0722*.8,0,v*.62-.045]);
+      defs.push(`<filter id="c${i}" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="${[...matrix,0,0,0,1,0].join(' ')}"/></filter>`);
+    }
+    images.push(`<image width="512" height="640" href="data:image/png;base64,${layerCache.get(key)}"${layer.tint?` filter="url(#t${i})"`:tone?` filter="url(#c${i})"`:''}${(layer.clip||value.rig==='anime-v4'&&/\/outfit-(jacket|hoodie|racer|rally)$/.test(layer.id))?` clip-path="url(#${layer.clip||'neck-opening'})"`:''}${layer.transform?` transform="${layer.transform}"`:''}/>`);
   }
   const background=transparent?'':'<path fill="#273c43" d="M0 0h512v640H0z"/><path fill="#3c5358" d="M0 500 512 80v560H0z"/>';
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 640"><defs>${defs.join('')}</defs>${background}${images.join('')}</svg>`;

@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="es">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Touge · Gestor de contenido</title><link rel="stylesheet" href="/style.css"></head>
+<body>
+<header><a href="/" class="brand">TOUGE <span>Estudio de contenido</span></a><div class="header-actions"><span class="local">Proyecto local</span><button id="refresh">↻ Actualizar</button></div></header>
+<div class="workspace"><aside><p class="nav-label">CONTENIDO DEL JUEGO</p><nav id="categories"></nav><div class="aside-note">Las modificaciones se guardan en los recursos del juego. Cada edición conserva una copia de respaldo.</div></aside>
+<main><div class="page-title"><div><p id="eyebrow" class="eyebrow">COLECCIÓN</p><h1 id="title">Cartas</h1><p id="intro"></p></div><button id="new" class="primary">＋ Nueva carta</button></div>
+<div class="filters"><input id="search" type="search" placeholder="Buscar por nombre…" aria-label="Buscar artículos"><select id="filter" aria-label="Filtrar artículos"></select><span id="count"></span></div><p id="notice" role="status"></p><div id="warnings"></div><div id="items" class="grid"></div><div id="empty" hidden>No hay artículos con estos filtros.</div></main></div>
+<dialog id="editor"><form id="form"><div class="dialog-header"><div><p id="edit-kind" class="eyebrow"></p><h2 id="edit-title">Editar artículo</h2></div><button type="button" id="close" aria-label="Cerrar editor">×</button></div>
+<div class="editor-layout"><div id="live-preview" class="live-preview"></div><div><div id="fields" class="fields"></div><p id="form-status" role="status"></p></div></div>
+<footer><span id="save-note">Se guardará una copia de la versión anterior.</span><button type="button" id="cancel">Cancelar</button><button type="submit" id="save" class="primary">Guardar cambios</button></footer></form></dialog>
+<dialog id="confirm-delete"><form method="dialog"><h2>Eliminar artículo</h2><p id="delete-copy"></p><p>Podrás recuperar el archivo desde la carpeta de respaldos.</p><footer><button value="cancel">Cancelar</button><button value="delete" class="danger">Eliminar</button></footer></form></dialog>
+<script type="module" src="/app.js"></script></body></html>

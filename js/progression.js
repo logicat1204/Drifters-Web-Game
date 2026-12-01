@@ -1,5 +1,5 @@
 import {CAMPAIGN_LEVELS,DRIVER_STYLES,CAMPAIGN_SEASONS,seasonStageId,campaignReward,campaignConditions} from './campaign.mjs';
-import {defaultAvatar,installCosmetics} from './avatar.mjs';
+import {defaultAvatar,avatarWithItem,installCosmetics} from './avatar.mjs';
 import {decorateCampaignMap} from './campaign-map.js';
 import {campaignNodeIcon,renderRegionPaths} from './campaign-region-map.js';
 import {canViewStory,chestAvailable,eventAvailable,eventCleared,worldSeasonAvailable} from './campaign-events.mjs';
@@ -407,7 +407,7 @@ export class ProgressionClient {
     (this.category==='ranked'?c.currency==='golden-keys':c.currency!=='golden-keys'&&c.slot===this.category)&&
     c.bases.includes(this.base)&&(c.availableForSale!==false||this.user.cosmetics.includes(c.id))).map(c=>({...c,kind:'cosmetic'}));}
   owns(item){return item.kind==='car'?this.user.cars.includes(item.id):item.kind==='music'?(this.user.music||[]).includes(item.id):this.user.cosmetics.includes(item.id);}
-  preview(item){const base=item.bases[0],avatar={...defaultAvatar(base),...(this.user.avatar.base===base?this.user.avatar:{}),[item.slot]:item.key};return '/api/avatar/preview?'+new URLSearchParams(avatar);}
+  preview(item){const base=item.bases[0],avatar=avatarWithItem(this.user.avatar,item);return '/api/avatar/preview?'+new URLSearchParams(avatar);}
   renderShop(){
     if(!this.shop||!this.user)return;
     $('shop-coins').textContent='◈ '+this.user.coins.toLocaleString();
@@ -448,5 +448,5 @@ export class ProgressionClient {
     return button;
   }
   async buy(item){$('shop-buy').disabled=true;try{const result=await this.account.request('/api/shop/buy',{method:'POST',body:JSON.stringify({kind:item.kind,id:item.id})});if(result.goldenKeys!==undefined)this.shop.goldenKeys=result.goldenKeys;this.account.accept(result);this.setUser(result.user);if(item.kind==='music')await this.callbacks.refreshSongs?.();$('shop-status').textContent=result.alreadyOwned?'Ya tenías este artículo.':'Compra guardada. Ya puedes equipar '+item.name+'.';}catch(error){$('shop-status').textContent=error.message;}finally{this.renderShop();}}
-  async equip(item){$('shop-buy').disabled=true;try{if(item.kind==='music'){await this.callbacks.refreshSongs?.();this.callbacks.selectSong?.(item.id);$('shop-status').textContent='Seleccionada para Time Attack: '+item.name+'. También está disponible en los niveles de campaña.';return;}const avatar=item.kind==='cosmetic'?{...defaultAvatar(item.bases[0]),...(this.user.avatar.base===item.bases[0]?this.user.avatar:{}),[item.slot]:item.key}:null;const result=await this.account.request('/api/profile',{method:'PATCH',body:JSON.stringify(avatar?{avatar,portraitMode:'avatar'}:{defaultCar:item.id})});this.account.accept(result);this.setUser(result.user);$('shop-status').textContent='Equipado en tu licencia: '+item.name;}catch(error){$('shop-status').textContent=error.message;}finally{this.renderShop();}}
+  async equip(item){$('shop-buy').disabled=true;try{if(item.kind==='music'){await this.callbacks.refreshSongs?.();this.callbacks.selectSong?.(item.id);$('shop-status').textContent='Seleccionada para Time Attack: '+item.name+'. También está disponible en los niveles de campaña.';return;}const avatar=item.kind==='cosmetic'?avatarWithItem(this.user.avatar,item):null;const result=await this.account.request('/api/profile',{method:'PATCH',body:JSON.stringify(avatar?{avatar,portraitMode:'avatar'}:{defaultCar:item.id})});this.account.accept(result);this.setUser(result.user);$('shop-status').textContent='Equipado en tu licencia: '+item.name;}catch(error){$('shop-status').textContent=error.message;}finally{this.renderShop();}}
 }
