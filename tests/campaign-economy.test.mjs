@@ -30,8 +30,8 @@ test('replaying the dry season preserves its original weather despite client rem
     assert.equal(retry.rematch,false);
   } finally {store.close();}
 });
-test('the guide has 24 ordered opponents, nine campaigns and real portrait/comic files',()=>{
-  assert.equal(CAMPAIGN_STAGES.length,24);assert.equal(CAMPAIGN_CHAPTERS.length,19);assert.equal(CAMPAIGN_LEVELS.length,5);assert.equal(new Set(CAMPAIGN_STAGES.map(s=>s.id)).size,24);
+test('the guide has 25 ordered opponents, nine campaigns and real portrait/comic files',()=>{
+  assert.equal(CAMPAIGN_STAGES.length,25);assert.equal(CAMPAIGN_CHAPTERS.length,19);assert.equal(CAMPAIGN_LEVELS.length,5);assert.equal(new Set(CAMPAIGN_STAGES.map(s=>s.id)).size,25);
   for(const stage of CAMPAIGN_STAGES){assert.ok(stage.level>=1&&stage.level<=5);assert.ok(DRIVER_STYLES[stage.style]);assert.ok(ALL_CARS.some(c=>c.id===stage.car));assert.ok(ALL_TRACKS.some(t=>t.id===stage.track));for(const src of [media.stages[stage.id].portrait,...media.stages[stage.id].comics])assert.ok(existsSync(new URL('..'+decodeURIComponent(src),import.meta.url)),src);}
   assert.deepEqual(CAMPAIGN_STAGES.filter(s=>s.unlock).map(s=>[s.id,s.unlock]),[['takumi-initial','balance'],['keisuke-initial','time'],['kai-campaign','drift']]);
 });
@@ -78,7 +78,7 @@ test('a real campaign replay grants the first clear, while fabricated focus acti
   }finally{store.close();}
 });
 test('Ashinoko forces rain and fog and ignores a submitted dry daytime setup',async()=>{
-  const {store,user}=await fixture();try{for(const stage of CAMPAIGN_STAGES.slice(0,17))win(store,user,stage);const attempt=new Runs(store).start(user.id,{car:'ae86',mode:'campaign',campaignStage:'sakamoto',difficulty:'easy',wet:false,fog:false,night:true});assert.equal(attempt.options.wet,true);assert.equal(attempt.options.fog,true);assert.equal(attempt.options.night,false);assert.equal(attempt.options.rival.level,3);
+  const {store,user}=await fixture();try{for(const stage of CAMPAIGN_STAGES.slice(0,CAMPAIGN_STAGES.findIndex(s=>s.id==='sakamoto')))win(store,user,stage);const attempt=new Runs(store).start(user.id,{car:'ae86',mode:'campaign',campaignStage:'sakamoto',difficulty:'easy',wet:false,fog:false,night:true});assert.equal(attempt.options.wet,true);assert.equal(attempt.options.fog,true);assert.equal(attempt.options.night,false);assert.equal(attempt.options.rival.level,3);
   }finally{store.close();}
 });
 test('each concentration specialization has a measurable bounded effect and obeys the same short duration',()=>{

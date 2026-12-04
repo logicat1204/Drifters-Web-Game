@@ -1,0 +1,15 @@
+{
+  "id": "female.outfit.hawaiana",
+  "base": "female",
+  "rig": "portrait-v2-female",
+  "slot": "outfit",
+  "name": "Camisa playera anudada",
+  "price": 480,
+  "rarity": "rare",
+  "starter": false,
+  "layers": {
+    "color": "color.png",
+    "lines": "lines.png"
+  },
+  "preview": "preview.png"
+}

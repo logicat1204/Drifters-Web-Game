@@ -362,7 +362,7 @@ export class ProgressionClient {
     this.renderShop();
   }
   backShop(){if(!this.shopSection)return false;this.selectShopSection(null);$('shop-sections').querySelector('button').focus();return true;}
-  dealerCars(){return (this.shop?.cars||[]).filter(car=>car.era===(this.dealerEra||'initial-d'));}
+  dealerCars(){return (this.shop?.cars||[]).filter(car=>car.era===(this.dealerEra||'initial-d')).sort((a,b)=>(a.dealerOrder||0)-(b.dealerOrder||0));}
   stepDealer(delta){
     const cars=this.dealerCars();
     if(!cars.length)return;

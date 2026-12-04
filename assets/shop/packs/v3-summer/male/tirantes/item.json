@@ -1,0 +1,15 @@
+{
+  "id": "male.outfit.tirantes",
+  "base": "male",
+  "rig": "portrait-v2-male",
+  "slot": "outfit",
+  "name": "Camiseta de tirantes",
+  "price": 0,
+  "rarity": "starter",
+  "starter": true,
+  "layers": {
+    "color": "color.png",
+    "lines": "lines.png"
+  },
+  "preview": "preview.png"
+}

@@ -15,7 +15,7 @@ const alternativeLayouts={
   iroha:[[12,66],[47,37],[81,61]],
   usui:[[13,29],[52,64],[78,31]],
   tsukuba:[[12,70],[46,48],[75,29]],
-  tsubaki:[[14,71],[36,30],[64,62],[84,26]],
+  tsubaki:[[14,71],[32,32],[50,60],[69,28],[85,56]],
   odawara:[[14,71],[46,60],[79,28]],
   ashinoko:[[15,29],[46,51],[79,69]]
 };
@@ -54,11 +54,18 @@ function terrain(chapter){
   return layer;
 }
 
-export function renderRegionPaths(map,chapter,events,chest){
-  const layout=alternativeLayouts[chapter.id]||layouts[events.length]||
+export function campaignRegionCoordinates(chapter,events,chest){
+  const alternative=alternativeLayouts[chapter.id];
+  // A chapter can gain events without updating its hand-authored layout.
+  const layout=(alternative?.length===events.length?alternative:null)||layouts[events.length]||
     events.map((_,i)=>[12+76*i/Math.max(1,events.length-1),i%2===0?40:67]);
   const coordinates=new Map(events.map((event,index)=>[event.id,layout[index]]));
   if(chest)coordinates.set(chest.id,chestLocations[chapter.id]||[50,85]);
+  return coordinates;
+}
+
+export function renderRegionPaths(map,chapter,events,chest){
+  const coordinates=campaignRegionCoordinates(chapter,events,chest);
   const backdrop=svgElement('svg',{viewBox:'0 0 1000 440',preserveAspectRatio:'none','aria-hidden':'true',class:'region-drawing'});
   if(chapter.media.eventMap){
     const artwork=document.createElement('img');artwork.src=chapter.media.eventMap;artwork.alt='';artwork.className='region-art';

@@ -1,0 +1,15 @@
+{
+  "id": "female.outfit.conchas",
+  "base": "female",
+  "rig": "portrait-v2-female",
+  "slot": "outfit",
+  "name": "Bikini de conchas y perlas · Legendario",
+  "price": 1200,
+  "rarity": "legendary",
+  "starter": false,
+  "layers": {
+    "color": "color.png",
+    "lines": "lines.png"
+  },
+  "preview": "preview.png"
+}

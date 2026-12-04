@@ -1,0 +1,15 @@
+{
+  "id": "male.outfit.neopreno",
+  "base": "male",
+  "rig": "portrait-v2-male",
+  "slot": "outfit",
+  "name": "Traje de neopreno · Legendario",
+  "price": 1200,
+  "rarity": "legendary",
+  "starter": false,
+  "layers": {
+    "color": "color.png",
+    "lines": "lines.png"
+  },
+  "preview": "preview.png"
+}

@@ -77,7 +77,7 @@ export const AVATAR_OPTIONS=avatarOptions();
 export function animeCompatible(item){const base=item.bases?.[0];return item.pack?item.rig===`portrait-v4-${base}`:!!base&&(item.slot==='bottom'||animeKeys[base][item.slot]?.includes(item.key));}
 export function avatarWithItem(value,item){const base=item.bases[0];if(item.avatar3d)return validateAvatar3D({...((value?.version===3&&value.base===base)?value:defaultAvatar3D(base)),[item.slot]:item.key});const seed=value?.version!==3&&value?.base===base?value:defaultAvatar(base);return animeCompatible(item)&&(seed.rig!=='portrait-v2'||item.rig===`portrait-v4-${base}`)?validateAvatar({...animeAvatar(seed),[item.slot]:item.key}):validateAvatar({...defaultAvatar(base),...seed,rig:'portrait-v2',[item.slot]:item.key});}
 // New free lower garments are available to returning pilots without a DB migration.
-export function avatarInventory(ids=[]){return [...new Set([...ids,...COSMETICS.filter(i=>(i.slot==='bottom'||i.avatar3d)&&i.starter).map(i=>i.id)])];}
+export function avatarInventory(ids=[]){return [...new Set([...ids,...COSMETICS.filter(i=>(i.slot==='bottom'||i.avatar3d||i.pack)&&i.starter).map(i=>i.id)])];}
 // Install a complete, validated snapshot. IDs remain stable across pack versions.
 export function installCosmetics(items=[]){
  const extra3d=items.filter(i=>i.avatar3d&&i.pack);installAvatar3DItems(extra3d);

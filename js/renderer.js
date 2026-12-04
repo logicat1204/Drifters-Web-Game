@@ -1041,7 +1041,7 @@ export class Renderer {
   }
   recordTireMarks(id,race,wet,near=race.s){
     const slipping=Math.abs(race.slipAngle||0)>.16||race.drift>.22;
-    if(!(race.speed>=9)||Math.abs(race.s-near)>75||Math.abs(race.lateral)>4.15||!(race.braking||race.handbrakeDown||slipping)){
+    if(!(race.speed>=9)||Math.abs(race.s-near)>75||Math.abs(race.lateral)>4.15||!(race.braking||race.handbrakeDown)){
       this.previousTires.delete(id);
       return;
     }

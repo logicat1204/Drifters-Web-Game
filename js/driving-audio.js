@@ -1,6 +1,6 @@
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 // Family voicing is an arcade interpretation, not an authentic recording of each model.
-const ROTARY=new Set(['rx7','rx7fc','rx7amemiya']),SIX=new Set(['r32','r34','supra','grsupra','gt3rs','cayman','a110']),EIGHT=new Set(['r8','ferrari488']);
+const ROTARY=new Set(['rx7','rx7fc','rx7amemiya']),SIX=new Set(['nsx','r32','r34','supra','grsupra','gt3rs','cayman','a110']),EIGHT=new Set(['r8','ferrari488']);
 export function engineFamily(id){return ROTARY.has(id)?'rotary':EIGHT.has(id)?'exotic':SIX.has(id)?'six':'four';}
 const profiles={four:{pitch:1.08,cutoff:3300,body:.27},rotary:{pitch:1.24,cutoff:4200,body:.13},six:{pitch:.83,cutoff:2700,body:.40},exotic:{pitch:.94,cutoff:3800,body:.50}};
 export function drivingMix(r,input={},interior=false){

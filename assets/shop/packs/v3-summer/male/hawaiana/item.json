@@ -1,0 +1,15 @@
+{
+  "id": "male.outfit.hawaiana",
+  "base": "male",
+  "rig": "portrait-v2-male",
+  "slot": "outfit",
+  "name": "Camisa hawaiana",
+  "price": 450,
+  "rarity": "rare",
+  "starter": false,
+  "layers": {
+    "color": "color.png",
+    "lines": "lines.png"
+  },
+  "preview": "preview.png"
+}

@@ -144,6 +144,10 @@
       "comics": [
         "/assets/campanias/9%20Peninsula%20Manazuru/kanata/Manga%20Racing%20Duel_%20Toyota%2086%20Revelation.jpg"
       ]
+    },
+    "go-hojo": {
+      "portrait": "/campaign_files/tsubaki/go-hojo/portraits/driver.png",
+      "comics": []
     }
   }
 }

@@ -32,6 +32,7 @@ const rows=[
   ['usui','mako-campaign','Mako Sato & Sayuki','sileighty','#3776bc',3,'Skiller','mako_sayuki'],
   ['tsukuba','godfoot','Kozo Hoshino · God Foot','r34','#3f79a8',4,'Grip','Kozo Hoshino'],
   ['tsukuba','godhand-campaign','Toshiya Joshima · God Hand','s2000','#3975a2',4,'Complete','Toshiya Yoshima'],
+  ['tsubaki','go-hojo','Go Hojo','nsx','#ae3e61',4,'Grip','Go Hojo'],
   ['tsubaki','shinji-campaign','Shinji Inui','ae86coupe','#e7e7dd',4,'Skiller','Shinji'],
   ['tsubaki','takumi-project','Takumi Fujiwara · Project D','ae86carbon','#e5e5dc',5,'Skiller','Takumi'],
   ['tsubaki','keisuke-project','Keisuke Takahashi · Project D','rx7amemiya','#e7b948',5,'Complete','keisuke D'],
@@ -48,7 +49,9 @@ const rows=[
 ];
 const bodyStyles=['Liftback / Coupé','Coupé','Liftback / Hatchback','Coupé','Coupé','Sedán','Targa / Motor central','Coupé','Liftback','Coupé','Roadster','Sedán 2 puertas','Liftback / Capó de carbono','Coupé / RE Amemiya','Coupé','Coupé','Coupé','Coupé','Hatchback','Coupé','Coupé','Coupé','Coupé','Coupé'];
 const colorNames=['Blanco','Verde lima / Perla','Blanco y negro Panda','Naranja metalizado','Amarillo Competition','Negro Pyrenees','Azul Victoria','Verde lima / Perla','Azul Impact Blue','Azul Bayside / Jade','Azul Long Beach','Blanco','Panda / Capó de carbono','Amarillo','Rojo','Blanco','Azul / Blanco','Blanco','Blanco Championship','Rojo Rosso Corsa','Amarillo','Azul Alpine','Blanco','Rojo Lightning'];
-export const CAMPAIGN_STAGES=rows.map(([chapter,id,name,car,color,level,style,folder,unlock],index)=>({chapter,id,name,car,color,boss:BOSS_TRAITS[id]?id:null,signature:BOSS_TRAITS[id]||null,colorName:colorNames[index],body:bodyStyles[index],level,style,folder,unlock,index,track:CAMPAIGN_CHAPTERS.find(c=>c.id===chapter).track,short:name.split(' · ')[0].replace(' (Inicial)',''),code:'',team:CAMPAIGN_CHAPTERS.find(c=>c.id===chapter).name,quote:DRIVER_STYLES[style].description}));
+bodyStyles.splice(11,0,'Coupé / Motor central');colorNames.splice(11,0,'Rojo vino');
+const weatherOrder=rows.filter(row=>row[1]!=='go-hojo').map(row=>row[1]);
+export const CAMPAIGN_STAGES=rows.map(([chapter,id,name,car,color,level,style,folder,unlock],index)=>({chapter,id,name,car,color,weatherIndex:id==='go-hojo'?index:weatherOrder.indexOf(id),boss:BOSS_TRAITS[id]?id:null,signature:BOSS_TRAITS[id]||null,colorName:colorNames[index],body:bodyStyles[index],level,style,folder,unlock,index,track:CAMPAIGN_CHAPTERS.find(c=>c.id===chapter).track,short:name.split(' · ')[0].replace(' (Inicial)',''),code:'',team:CAMPAIGN_CHAPTERS.find(c=>c.id===chapter).name,quote:DRIVER_STYLES[style].description}));
 export const CAMPAIGN_SEASONS=[{id:'dry',name:'Temporada seca',reward:1},{id:'rain',name:'Temporada lluviosa',reward:1.25},{id:'ngplus',name:'NG+ · Defiende el trono',reward:1.6}];
 export const seasonStageId=(id,season='dry')=>season==='dry'?id:season+':'+id;
 export function campaignStages(season='dry'){
@@ -60,14 +63,14 @@ export function seasonUnlocked(season,cleared){
  const index=CAMPAIGN_SEASONS.findIndex(s=>s.id===season);
  return index>=0&&CAMPAIGN_SEASONS.slice(0,index).every(s=>{
   const startsRain=season==='rain'&&s.id==='dry';
-  return campaignStages(s.id).every(level=>((startsRain||s.id==='rain')&&level.index>=14)||cleared.includes(level.id));
+  return campaignStages(s.id).every(level=>((startsRain||s.id==='rain')&&CAMPAIGN_CHAPTERS.find(c=>c.id===level.chapter).tag.startsWith('MF GHOST'))||cleared.includes(level.id));
  });
 }
 export function stageAvailable(stage,cleared){return !!stage&&seasonUnlocked(stage.season||'dry',cleared)&&(stage.index===0||cleared.includes(seasonStageId(CAMPAIGN_STAGES[stage.index-1].id,stage.season||'dry')));}
 export function focusUnlocks(cleared){return CAMPAIGN_STAGES.filter(s=>s.unlock&&cleared.includes(s.id)).map(s=>s.unlock);}
 export function campaignReward(stage,points){return Math.round((220+stage.level*80+Math.floor(stage.index/3)*25+Math.min(160,Math.floor(Math.max(0,points)/150)))*(CAMPAIGN_SEASONS.find(s=>s.id===stage.season)?.reward||1));}
 export function campaignReplayReward(stage,points){return Math.round((35+stage.level*5+Math.min(25,Math.floor(Math.max(0,points)/600)))*(CAMPAIGN_SEASONS.find(s=>s.id===stage.season)?.reward||1));}
-export function campaignConditions(stage){const chapter=CAMPAIGN_CHAPTERS.find(c=>c.id===stage.chapter),wet=stage.season==='rain'||!!chapter.wet||stage.season==='ngplus'&&stage.index%3===1;return {wet,night:stage.world?stage.world==='initial-d':stage.index<14,fog:!!chapter.fog,rematch:stage.season==='rain'||stage.season==='ngplus'&&wet};}
+export function campaignConditions(stage){const chapter=CAMPAIGN_CHAPTERS.find(c=>c.id===stage.chapter),wet=stage.season==='rain'||!!chapter.wet||stage.season==='ngplus'&&(stage.weatherIndex??stage.index)%3===1;return {wet,night:stage.world?stage.world==='initial-d':!chapter.tag.startsWith('MF GHOST'),fog:!!chapter.fog,rematch:stage.season==='rain'||stage.season==='ngplus'&&wet};}
 
 // Circuit lengths follow the supplied arcade sheets; Ashinoko is the requested 8.433km lap.
 export const CAMPAIGN_TRACKS=[

@@ -67,6 +67,12 @@
   },
   {
     "campaign": "tsubaki",
+    "level": "go-hojo",
+    "rival": "Go Hojo",
+    "path": "campaign_files/tsubaki/go-hojo"
+  },
+  {
+    "campaign": "tsubaki",
     "level": "shinji-campaign",
     "rival": "Shinji Inui",
     "path": "campaign_files/tsubaki/shinji-campaign"
@@ -151,6 +157,12 @@
   },
   {
     "campaign": "myogi",
+    "level": "trial-myogi",
+    "rival": "Time Trial",
+    "path": "campaign_files/myogi/trial-myogi"
+  },
+  {
+    "campaign": "myogi",
     "level": "shingo-myogi",
     "rival": "Shingo Shoji",
     "path": "campaign_files/myogi/shingo-myogi"
@@ -162,10 +174,10 @@
     "path": "campaign_files/myogi/takeshi-myogi"
   },
   {
-    "campaign": "myogi",
-    "level": "trial-myogi",
+    "campaign": "usui",
+    "level": "trial-usui",
     "rival": "Time Trial",
-    "path": "campaign_files/myogi/trial-myogi"
+    "path": "campaign_files/usui/trial-usui"
   },
   {
     "campaign": "akagi",
@@ -180,22 +192,10 @@
     "path": "campaign_files/iroha/trial-iroha"
   },
   {
-    "campaign": "usui",
-    "level": "trial-usui",
+    "campaign": "momiji",
+    "level": "trial-momiji",
     "rival": "Time Trial",
-    "path": "campaign_files/usui/trial-usui"
-  },
-  {
-    "campaign": "tsukuba",
-    "level": "trial-tsukuba",
-    "rival": "Time Trial",
-    "path": "campaign_files/tsukuba/trial-tsukuba"
-  },
-  {
-    "campaign": "tsubaki",
-    "level": "trial-tsubaki",
-    "rival": "Time Trial",
-    "path": "campaign_files/tsubaki/trial-tsubaki"
+    "path": "campaign_files/momiji/trial-momiji"
   },
   {
     "campaign": "momiji",
@@ -210,46 +210,10 @@
     "path": "campaign_files/momiji/atsuro-momiji"
   },
   {
-    "campaign": "momiji",
-    "level": "trial-momiji",
+    "campaign": "happogahara",
+    "level": "trial-happogahara",
     "rival": "Time Trial",
-    "path": "campaign_files/momiji/trial-momiji"
-  },
-  {
-    "campaign": "nanamagari",
-    "level": "ikeda-nanamagari",
-    "rival": "Ryuji Ikeda",
-    "path": "campaign_files/nanamagari/ikeda-nanamagari"
-  },
-  {
-    "campaign": "nanamagari",
-    "level": "hiroya-nanamagari",
-    "rival": "Hiroya Okuyama",
-    "path": "campaign_files/nanamagari/hiroya-nanamagari"
-  },
-  {
-    "campaign": "nanamagari",
-    "level": "trial-nanamagari",
-    "rival": "Time Trial",
-    "path": "campaign_files/nanamagari/trial-nanamagari"
-  },
-  {
-    "campaign": "nagao",
-    "level": "hideo-nagao",
-    "rival": "Hideo Minagawa",
-    "path": "campaign_files/nagao/hideo-nagao"
-  },
-  {
-    "campaign": "nagao",
-    "level": "kai-nagao",
-    "rival": "Kai Kogashiwa",
-    "path": "campaign_files/nagao/kai-nagao"
-  },
-  {
-    "campaign": "nagao",
-    "level": "trial-nagao",
-    "rival": "Time Trial",
-    "path": "campaign_files/nagao/trial-nagao"
+    "path": "campaign_files/happogahara/trial-happogahara"
   },
   {
     "campaign": "happogahara",
@@ -264,46 +228,10 @@
     "path": "campaign_files/happogahara/sakai-happogahara"
   },
   {
-    "campaign": "happogahara",
-    "level": "trial-happogahara",
+    "campaign": "enna",
+    "level": "trial-enna",
     "rival": "Time Trial",
-    "path": "campaign_files/happogahara/trial-happogahara"
-  },
-  {
-    "campaign": "sadamine",
-    "level": "nobuhiko-sadamine",
-    "rival": "Nobuhiko Akiyama",
-    "path": "campaign_files/sadamine/nobuhiko-sadamine"
-  },
-  {
-    "campaign": "sadamine",
-    "level": "kyoko-sadamine",
-    "rival": "Kyōko Iwase",
-    "path": "campaign_files/sadamine/kyoko-sadamine"
-  },
-  {
-    "campaign": "sadamine",
-    "level": "trial-sadamine",
-    "rival": "Time Trial",
-    "path": "campaign_files/sadamine/trial-sadamine"
-  },
-  {
-    "campaign": "turnpike",
-    "level": "rin-turnpike",
-    "rival": "Rin Hojo",
-    "path": "campaign_files/turnpike/rin-turnpike"
-  },
-  {
-    "campaign": "turnpike",
-    "level": "ryosuke-turnpike",
-    "rival": "Ryosuke Takahashi",
-    "path": "campaign_files/turnpike/ryosuke-turnpike"
-  },
-  {
-    "campaign": "turnpike",
-    "level": "trial-turnpike",
-    "rival": "Time Trial",
-    "path": "campaign_files/turnpike/trial-turnpike"
+    "path": "campaign_files/enna/trial-enna"
   },
   {
     "campaign": "enna",
@@ -318,10 +246,28 @@
     "path": "campaign_files/enna/keisuke-enna"
   },
   {
-    "campaign": "enna",
-    "level": "trial-enna",
+    "campaign": "sadamine",
+    "level": "trial-sadamine",
     "rival": "Time Trial",
-    "path": "campaign_files/enna/trial-enna"
+    "path": "campaign_files/sadamine/trial-sadamine"
+  },
+  {
+    "campaign": "sadamine",
+    "level": "nobuhiko-sadamine",
+    "rival": "Nobuhiko Akiyama",
+    "path": "campaign_files/sadamine/nobuhiko-sadamine"
+  },
+  {
+    "campaign": "sadamine",
+    "level": "kyoko-sadamine",
+    "rival": "Kyōko Iwase",
+    "path": "campaign_files/sadamine/kyoko-sadamine"
+  },
+  {
+    "campaign": "tsuchisaka",
+    "level": "trial-tsuchisaka",
+    "rival": "Time Trial",
+    "path": "campaign_files/tsuchisaka/trial-tsuchisaka"
   },
   {
     "campaign": "tsuchisaka",
@@ -336,10 +282,16 @@
     "path": "campaign_files/tsuchisaka/ichijo-tsuchisaka"
   },
   {
-    "campaign": "tsuchisaka",
-    "level": "trial-tsuchisaka",
+    "campaign": "tsukuba",
+    "level": "trial-tsukuba",
     "rival": "Time Trial",
-    "path": "campaign_files/tsuchisaka/trial-tsuchisaka"
+    "path": "campaign_files/tsukuba/trial-tsukuba"
+  },
+  {
+    "campaign": "yabitsu",
+    "level": "trial-yabitsu",
+    "rival": "Time Trial",
+    "path": "campaign_files/yabitsu/trial-yabitsu"
   },
   {
     "campaign": "yabitsu",
@@ -354,10 +306,64 @@
     "path": "campaign_files/yabitsu/omiya-yabitsu"
   },
   {
-    "campaign": "yabitsu",
-    "level": "trial-yabitsu",
+    "campaign": "nagao",
+    "level": "trial-nagao",
     "rival": "Time Trial",
-    "path": "campaign_files/yabitsu/trial-yabitsu"
+    "path": "campaign_files/nagao/trial-nagao"
+  },
+  {
+    "campaign": "nagao",
+    "level": "hideo-nagao",
+    "rival": "Hideo Minagawa",
+    "path": "campaign_files/nagao/hideo-nagao"
+  },
+  {
+    "campaign": "nagao",
+    "level": "kai-nagao",
+    "rival": "Kai Kogashiwa",
+    "path": "campaign_files/nagao/kai-nagao"
+  },
+  {
+    "campaign": "nanamagari",
+    "level": "trial-nanamagari",
+    "rival": "Time Trial",
+    "path": "campaign_files/nanamagari/trial-nanamagari"
+  },
+  {
+    "campaign": "nanamagari",
+    "level": "ikeda-nanamagari",
+    "rival": "Ryuji Ikeda",
+    "path": "campaign_files/nanamagari/ikeda-nanamagari"
+  },
+  {
+    "campaign": "nanamagari",
+    "level": "hiroya-nanamagari",
+    "rival": "Hiroya Okuyama",
+    "path": "campaign_files/nanamagari/hiroya-nanamagari"
+  },
+  {
+    "campaign": "turnpike",
+    "level": "trial-turnpike",
+    "rival": "Time Trial",
+    "path": "campaign_files/turnpike/trial-turnpike"
+  },
+  {
+    "campaign": "turnpike",
+    "level": "rin-turnpike",
+    "rival": "Rin Hojo",
+    "path": "campaign_files/turnpike/rin-turnpike"
+  },
+  {
+    "campaign": "turnpike",
+    "level": "ryosuke-turnpike",
+    "rival": "Ryosuke Takahashi",
+    "path": "campaign_files/turnpike/ryosuke-turnpike"
+  },
+  {
+    "campaign": "tsubaki",
+    "level": "trial-tsubaki",
+    "rival": "Time Trial",
+    "path": "campaign_files/tsubaki/trial-tsubaki"
   },
   {
     "campaign": "odawara",

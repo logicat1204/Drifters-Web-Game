@@ -19,6 +19,7 @@ const rows=[
  ['grsupra','TOYOTA','GR SUPRA','DB42','2019','#e8bd42','balanced','supra',3100],
  ['a110','ALPINE','A110S','A110S','2019','#3f85b5','agile','mr2',2900],
  ['cayman','PORSCHE','718 CAYMAN GTS / GT4','718','2019','#eeeae4','balanced','mr2',3700],
+ ['gt86turbo','TOYOTA','86 GT TURBO','ZN6 TURBO','2012','#ca493f','balanced','rx7',4100],
  ['gt86','TOYOTA','86 GT','ZN6','2012','#ca493f','balanced','rx7',1900]
 ];
 // Competition tier describes preparation, never the model's manufacture year.
@@ -41,9 +42,10 @@ const preparations={
  grsupra:    {competitionTier:3,accel:16.80,max:73.0,grip:1.190,brakePower:1.07},
  a110:       {competitionTier:3,accel:15.60,max:66.5,grip:1.280,brakePower:1.08},
  cayman:     {competitionTier:3,accel:17.05,max:73.2,grip:1.205,brakePower:1.10},
+ gt86turbo:  {competitionTier:3,accel:18.0,max:76.8,grip:1.235,brakePower:1.13},
  gt86:       {competitionTier:2,accel:15.65,max:69.4,grip:1.140,brakePower:1.03}
 };
 export const EXTRA_CARS=[...rows.map(([id,brand,name,code,year,color,profile,mesh,price])=>{
  const labels={agile:{weight:'1120',power:'220'},balanced:{weight:'1280',power:'280'},power:{weight:'1410',power:'320'}}[profile],setup=preparations[id];
- return {id,brand,name,code,year,color,profile,mesh,price,drive:['r8','r34','evo3'].includes(id)?'4WD':id==='civic'?'FF':['alfa4c','a110','cayman','exige'].includes(id)?'MR':'FR',...labels,...setup,label:setup.competitionTier===3?'PREPARACIÓN DE COMPETICIÓN':setup.competitionTier===2?'EDICIÓN DE CAMPAÑA':'CLÁSICO TOUGE',stats:[Math.round(setup.accel/17*100),Math.round(setup.grip/1.2*100),Math.round(setup.max/75*100)]};
+ return {id,brand,name,code,year,color,profile,mesh,price,drive:['r8','r34','evo3'].includes(id)?'4WD':id==='civic'?'FF':['alfa4c','a110','cayman','exige'].includes(id)?'MR':'FR',...labels,...setup,...(id==='gt86'?{power:'200',weight:'1230'}:id==='gt86turbo'?{power:'320',weight:'1260'}:{}),label:setup.competitionTier===3?'PREPARACIÓN DE COMPETICIÓN':setup.competitionTier===2?'EDICIÓN DE CAMPAÑA':'CLÁSICO TOUGE',stats:[Math.round(setup.accel/17*100),Math.round(setup.grip/1.2*100),Math.round(setup.max/75*100)]};
 }),...EXPANSION_CARS];

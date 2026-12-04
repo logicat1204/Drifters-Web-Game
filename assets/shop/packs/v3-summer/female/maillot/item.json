@@ -1,0 +1,15 @@
+{
+  "id": "female.outfit.maillot",
+  "base": "female",
+  "rig": "portrait-v2-female",
+  "slot": "outfit",
+  "name": "Traje de baño entero",
+  "price": 520,
+  "rarity": "rare",
+  "starter": false,
+  "layers": {
+    "color": "color.png",
+    "lines": "lines.png"
+  },
+  "preview": "preview.png"
+}

@@ -15,12 +15,12 @@
     ],
     "label": "86 GT ZN6"
   },
-  "reference": "https://global.toyota/en/detail/173965",
+  "reference": "User-supplied car references; original stylized geometry",
   "parts": [
     {
       "part": "body",
       "lod": 0,
-      "triangles": 4764
+      "triangles": 4826
     },
     {
       "part": "cabin",
@@ -63,9 +63,14 @@
       "triangles": 8
     },
     {
+      "part": "badges",
+      "lod": 0,
+      "triangles": 216
+    },
+    {
       "part": "body",
       "lod": 1,
-      "triangles": 1157
+      "triangles": 1219
     },
     {
       "part": "cabin",
@@ -106,11 +111,6 @@
       "part": "vinyl_apex",
       "lod": 1,
       "triangles": 8
-    },
-    {
-      "part": "badges",
-      "lod": 0,
-      "triangles": 164
     }
   ]
 }

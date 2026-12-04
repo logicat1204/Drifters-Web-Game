@@ -1,0 +1,15 @@
+{
+  "id": "female.outfit.rashguard",
+  "base": "female",
+  "rig": "portrait-v2-female",
+  "slot": "outfit",
+  "name": "Licra de surf",
+  "price": 0,
+  "rarity": "starter",
+  "starter": true,
+  "layers": {
+    "color": "color.png",
+    "lines": "lines.png"
+  },
+  "preview": "preview.png"
+}

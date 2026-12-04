@@ -1030,6 +1030,59 @@
       "tail": "slit",
       "spokes": 10,
       "wing": "gt"
+    },
+    {
+      "id": "gt86turbo",
+      "label": "86 GT TURBO",
+      "size": [
+        4.24,
+        1.775,
+        1.285
+      ],
+      "wb": 2.57,
+      "radius": 0.312,
+      "shape": "round",
+      "roof": [
+        0.72,
+        0.05,
+        -0.81,
+        -1.4
+      ],
+      "belt": 0.77,
+      "nose": 0.56,
+      "lights": "gt86",
+      "tail": "gt86",
+      "spokes": 10,
+      "wing": "high",
+      "vents": "gt86",
+      "source": "Referencia MF Ghost facilitada por el usuario"
+    },
+    {
+      "id": "nsx",
+      "label": "NSX NA1",
+      "size": [
+        4.43,
+        1.81,
+        1.17
+      ],
+      "wb": 2.53,
+      "radius": 0.302,
+      "shape": "wedge",
+      "roof": [
+        0.77,
+        0.1,
+        -0.6,
+        -1.04
+      ],
+      "belt": 0.735,
+      "nose": 0.54,
+      "lights": "popup",
+      "tail": "mr2",
+      "spokes": 5,
+      "wing": "pedestal",
+      "vents": "mid",
+      "targa": true,
+      "source": "Referencia NSX Go Hojo facilitada por el usuario"
     }
   ]
 }

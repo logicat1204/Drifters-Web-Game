@@ -26,6 +26,8 @@ const rows=[
  ['grsupra','modern',.36,1.10,1.82,'#2c3038','#e6e9e7',3,'virtual'],
  ['a110','alpine',-.34,1.06,1.73,'#2b343d','#a5d4e8',3,'digital'],
  ['cayman','porsche',-.35,1.09,1.78,'#303238','#e1e4dd',3,'center'],
+ ['gt86turbo','modern',.35,1.12,1.72,'#24272d','#e9d4ca',3,'race'],
+ ['nsx','midship',.34,1.04,1.72,'#252a30','#d9c49b',3,'analog'],
  ['gt86','modern',.35,1.12,1.72,'#2d3036','#e9d4ca',3,'center'],
  ['eg6','honda',.35,1.17,1.66,'#32353b','#b1c6a5',3,'analog'],
  ['r32v2','skyline',.37,1.16,1.76,'#292d33','#c4dec7',3,'analog'],

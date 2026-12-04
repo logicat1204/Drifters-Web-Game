@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "name": "Verano · avatares clásicos",
+  "items": [
+    "female/tri/item.json",
+    "female/bandeau/item.json",
+    "female/tropical/item.json",
+    "female/maillot/item.json",
+    "female/rashguard/item.json",
+    "female/hawaiana/item.json",
+    "female/conchas/item.json",
+    "male/hawaiana/item.json",
+    "male/tirantes/item.json",
+    "male/rashguard/item.json",
+    "male/chaleco/item.json",
+    "male/neopreno/item.json",
+    "male/collar/item.json"
+  ]
+}

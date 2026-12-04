@@ -1,0 +1,15 @@
+{
+  "id": "female.outfit.tropical",
+  "base": "female",
+  "rig": "portrait-v2-female",
+  "slot": "outfit",
+  "name": "Bikini tropical",
+  "price": 450,
+  "rarity": "rare",
+  "starter": false,
+  "layers": {
+    "color": "color.png",
+    "lines": "lines.png"
+  },
+  "preview": "preview.png"
+}

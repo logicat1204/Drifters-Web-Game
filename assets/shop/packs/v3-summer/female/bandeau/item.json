@@ -1,0 +1,15 @@
+{
+  "id": "female.outfit.bandeau",
+  "base": "female",
+  "rig": "portrait-v2-female",
+  "slot": "outfit",
+  "name": "Bikini bandeau",
+  "price": 380,
+  "rarity": "rare",
+  "starter": false,
+  "layers": {
+    "color": "color.png",
+    "lines": "lines.png"
+  },
+  "preview": "preview.png"
+}

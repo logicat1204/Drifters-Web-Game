@@ -19,7 +19,8 @@ const variants=[
   ['nb8c','MAZDA','ROADSTER RS','NB8C','1998','#3d74ab','agile','s2000','FR',1650,2,14.9,64,1.24,1.09,1.68,.94,'roadster'],
   ['m6f13','BMW','M6 COUPÉ','F13','2012','#b56840','power','supra','FR',3800,3,17.85,75.5,1.14,1.12,1.93,1.13,'gt'],
   ['gt3','PORSCHE','911 GT3','991 GT3','2013','#dfdada','balanced','supra','RR',3450,3,17,72.8,1.19,1.10,1.84,1.01,'fastback'],
-  ['amggtr','MERCEDES-AMG','GT R','C190','2017','#426586','balanced','supra','FR',3700,3,17.2,74,1.18,1.12,1.90,1.08,'gt']
+  ['amggtr','MERCEDES-AMG','GT R','C190','2017','#426586','balanced','supra','FR',3700,3,17.2,74,1.18,1.12,1.90,1.08,'gt'] ,
+  ['nsx','HONDA','NSX · GO HOJO','NA1','1991','#ae3e61','power','mr2','MR',2500,3,17.1,73.4,1.15,1.13,1.81,1.06,'midengine'],
 ];
 export const EXPANSION_CARS=variants.map(([id,brand,name,code,year,color,profile,mesh,drive,price,competitionTier,accel,max,grip,brakePower,width,lengthScale,body],i)=>{
   const power=Math.round(110+(accel-13)*49);

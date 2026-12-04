@@ -40,7 +40,7 @@ function driveDuel(stage, carId, { line = -2.3, gripUse = .94 } = {}) {
   return railImpacts;
 }
 
-test('one fully upgraded R34 can win all 24 NG+ duels with a practiced line and focus', () => {
+test('one fully upgraded R34 can win all 25 NG+ duels with a practiced line and focus', () => {
   const strategies = {
     godfoot: { gripUse: .95 },
     'takumi-project': { line: 2.3 },
@@ -49,7 +49,7 @@ test('one fully upgraded R34 can win all 24 NG+ duels with a practiced line and 
     beckenbauer: { line: 1.7, gripUse: .93 },
     'kanata-final': { line: 2.3 }
   };
-  assert.equal(stages.length, 24);
+  assert.equal(stages.length, 25);
   for (const stage of stages) driveDuel(stage, 'r34', strategies[stage.baseId]);
 });
 

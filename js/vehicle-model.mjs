@@ -51,11 +51,11 @@ export class VehicleModels {
   const gl=this.gl,u=renderer.uniforms,build=spec.build||{},now=renderer.time||0,headlights=pose.headlights!==false,previous=this.instances.get(key),distance=Math.hypot(model[12]-renderer.eye[0],model[13]-renderer.eye[1],model[14]-renderer.eye[2]);
   const file=VEHICLE_FILES[spec.id],asset=this.assets.get(file)||{parts:this.parts,rig:AE86_RIG},rig=asset.rig;asset.used=++this.cacheClock;
   const state=previous?.file===file?previous:{file,opening:headlights?1:0,lod:distance>70?1:0,at:now};state.opening+=(Number(headlights)-state.opening)*(1-Math.exp(-Math.min(.1,Math.max(0,now-state.at))*15));state.at=now;if(distance>78)state.lod=1;else if(distance<62)state.lod=0;this.instances.set(key,state);
-  const parts=asset.parts[state.lod],variant=spec.id==='ae86coupe'?'coupe':'hatch',paint=[1,3,5].map(i=>parseInt(spec.color.slice(i,i+2),16)/255),rim=build.wheels==='gold'?[.72,.52,.22]:build.wheels==='black'?[.09,.11,.14]:[.23,.25,.28];
-  const depthWrite=alpha>=1;gl.depthMask(depthWrite);gl.uniform1f(u.uVehicle,1);gl.uniform3fv(u.uVehiclePaint,paint);gl.uniform3fv(u.uWheelColor,rim);gl.uniform1f(u.uCarbon,spec.id==='ae86carbon'||build.hood==='carbon'?1:0);
+  const parts=asset.parts[state.lod],variant=spec.id==='ae86coupe'?'coupe':'hatch',paint=[1,3,5].map(i=>parseInt(spec.color.slice(i,i+2),16)/255),rim=build.wheels==='gold'?[.72,.52,.22]:build.wheels==='black'||spec.id==='gt86turbo'?[.09,.11,.14]:spec.id==='nsx'?[.72,.52,.22]:[.23,.25,.28];
+  const depthWrite=alpha>=1;gl.depthMask(depthWrite);gl.uniform1f(u.uVehicle,1);gl.uniform3fv(u.uVehiclePaint,paint);gl.uniform3fv(u.uWheelColor,rim);gl.uniform1f(u.uCarbon,spec.id==='ae86carbon'||spec.id==='gt86turbo'||build.hood==='carbon'?1:0);
   const draw=(name,m=model)=>{if(parts[name])renderer.draw(parts[name],m,alpha);};
   draw('body');draw(parts.cabin?'cabin':'body_'+variant);draw('hood');if(state.lod===0){draw('badges');if(variant==='hatch'&&build.vinyl!=='apex')draw('lettering');}
-  draw(build.spoiler==='gt'?'spoiler_gt':'spoiler_stock');if(build.vinyl==='twin')draw('vinyl_twin');if(build.vinyl==='apex')draw('vinyl_apex');
+  draw(build.spoiler==='gt'||spec.id==='gt86turbo'?'spoiler_gt':'spoiler_stock');if(build.vinyl==='twin')draw('vinyl_twin');if(build.vinyl==='apex')draw('vinyl_apex');
   for(const side of [-1,1])for(const front of [true,false])draw('wheel',vehicleWheelMatrix(model,side,front,pose.s||0,pose.steer||0,rig));
   for(const name of ['popup_l','popup_r'])if(parts[name])draw(name,vehiclePopupMatrix(model,parts[name].pivot,state.opening,rig.popupAngle));
   gl.depthMask(false);draw(parts.glass?'glass':'glass_'+variant);gl.depthMask(depthWrite);gl.uniform1f(u.uVehicle,0);this.draws++;

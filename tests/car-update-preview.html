@@ -1,0 +1,14 @@
+<!doctype html><meta charset="utf-8"><link rel="icon" href="data:,"><title>GT86 y NSX · revisión</title>
+<script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
+<style>body{margin:0;background:#142331;color:white;font:18px Arial;display:flex}section{width:400px;text-align:center}canvas{display:block}</style>
+<script type="module">
+import * as THREE from 'three';import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+for(const id of ['gt86','gt86turbo','nsx']){
+ const section=document.createElement('section');document.body.append(section);const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setSize(400,340);renderer.setClearColor('#142331');section.append(renderer.domElement);const label=document.createElement('p');label.textContent=id==='nsx'?'Go Hojo · NSX':id==='gt86turbo'?'GT86 Turbo':'GT86';section.append(label);
+ const gltf=await new GLTFLoader().loadAsync('/assets/cars/original/'+id+'.glb'),root=gltf.scene,rig=JSON.parse(root.userData.vehicleRig),scene=new THREE.Scene();scene.add(root,new THREE.HemisphereLight(0xffffff,0x4c5d70,2.5));const key=new THREE.DirectionalLight(0xffffff,3);key.position.set(3,5,4);scene.add(key);let wheel;
+ root.traverse(o=>{if(o.userData.lod===1)o.visible=false;if(o.userData.part?.startsWith('vinyl_'))o.visible=false;if(o.userData.part==='spoiler_gt'&&id!=='gt86turbo')o.visible=false;if(o.userData.part==='spoiler_stock'&&id==='gt86turbo')o.visible=false;if(o.userData.part==='wheel'&&o.userData.lod===0){wheel=o;o.visible=false;}if(o.userData.part?.startsWith('popup_'))o.rotation.x=-.65;if(!o.isMesh)return;for(const m of Array.isArray(o.material)?o.material:[o.material]){if(m.name==='hood')m.color.set(id==='gt86turbo'?'#171c23':id==='nsx'?'#ad395d':'#d64035');if(m.name==='paint')m.color.set(id==='nsx'?'#ad395d':'#d64035');if(m.name==='rim')m.color.set(id==='nsx'?'#b58b46':id==='gt86turbo'?'#20252a':'#76818c');}});
+ for(const side of [-1,1])for(const z of [rig.front,rig.rear]){const w=wheel.clone();w.visible=true;w.position.set(side*rig.track,rig.wheelY,z);w.scale.x=side;scene.add(w);}
+ const camera=new THREE.PerspectiveCamera(34,400/340,.1,100);camera.position.set(5,2.9,6);camera.lookAt(0,.6,0);renderer.render(scene,camera);
+}
+window.ready=true;
+</script>
