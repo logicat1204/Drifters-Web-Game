@@ -31,6 +31,7 @@ try{
       const race={car:{id:'ae86'},s:500,lateral:0,speed:50,rpm:6500,drift:test.drift||0,slipAngle:test.slipAngle||0,gripUsage:test.gripUsage||0,
         understeer:0,wet:!!test.wet,mode:'time',skill:{intensity:test.zone||0}};
       if(test.rivals){race.online=true;race.netOpponents=['rx7','r32','s2000'].map((carId,i)=>({id:String(i),carId,s:501+i*3,lateral:i-1,speed:50}));}
+      if(test.rivals)await audio.prepare?.(race.netOpponents.map(opponent=>opponent.carId));
       audio.update(race,test.active!==false,{engineVolume:test.engine,tireVolume:test.tires,weatherVolume:test.weather||0,camera:test.interior?'3':'0'},{throttle:1,brake:!!test.brake});
       const buffer=await ctx.startRendering();
       let peak=0,sum=0,high=0,count=0;
@@ -59,6 +60,11 @@ try{
     assert.ok(find('brakes').current.rms>find('brakes').previous.rms*4);
   }
   const game=await readFile(new URL('../js/game.js',import.meta.url),'utf8');
+  const registration=await page.request.post(base+'/api/register',{data:{username:'AudioBalanceQA',email:'audio.balance@example.test',password:'AudioBalance123'}});
+  assert.equal(registration.status(),200);
+  const session=await registration.json();
+  const profile=await page.request.patch(base+'/api/profile',{headers:{'X-CSRF-Token':session.csrf},data:{complete:true,defaultCar:'r32'}});
+  assert.equal(profile.status(),200);
   await page.route('**/js/game.js',route=>route.fulfill({contentType:'text/javascript',body:game+'\nwindow.audioBalanceFixture={sound,settings};'}));
   await page.addInitScript(()=>localStorage.setItem('touge-settings',JSON.stringify({engineVolume:35,tireVolume:35,musicVolume:50,quality:'1',performanceDisplay:'off'})));
   await page.goto(base);await page.waitForFunction(()=>window.touge?.state.screen==='title');

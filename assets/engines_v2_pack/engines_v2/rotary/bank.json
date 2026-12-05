@@ -1,0 +1,74 @@
+{
+ "label": "rotativo",
+ "cylinders_events_per_cycle": 4,
+ "idle_rpm": 950,
+ "redline_rpm": 9000,
+ "loops": [
+  {
+   "file": "rotary/on_00950.wav",
+   "state": "on",
+   "rpm": 949.9,
+   "gain_db": -9.0
+  },
+  {
+   "file": "rotary/off_00950.wav",
+   "state": "off",
+   "rpm": 949.9,
+   "gain_db": -17.0
+  },
+  {
+   "file": "rotary/on_02700.wav",
+   "state": "on",
+   "rpm": 2700.0,
+   "gain_db": -7.0
+  },
+  {
+   "file": "rotary/off_02700.wav",
+   "state": "off",
+   "rpm": 2700.0,
+   "gain_db": -15.0
+  },
+  {
+   "file": "rotary/on_04500.wav",
+   "state": "on",
+   "rpm": 4500.0,
+   "gain_db": -5.0
+  },
+  {
+   "file": "rotary/off_04500.wav",
+   "state": "off",
+   "rpm": 4500.0,
+   "gain_db": -13.0
+  },
+  {
+   "file": "rotary/on_06300.wav",
+   "state": "on",
+   "rpm": 6300.0,
+   "gain_db": -3.0
+  },
+  {
+   "file": "rotary/off_06300.wav",
+   "state": "off",
+   "rpm": 6300.0,
+   "gain_db": -11.0
+  },
+  {
+   "file": "rotary/on_08104.wav",
+   "state": "on",
+   "rpm": 8104.1,
+   "gain_db": -1.0
+  },
+  {
+   "file": "rotary/off_08104.wav",
+   "state": "off",
+   "rpm": 8104.1,
+   "gain_db": -9.0
+  }
+ ],
+ "pops": [
+  "rotary/pop_1.wav",
+  "rotary/pop_2.wav",
+  "rotary/pop_3.wav",
+  "rotary/pop_4.wav"
+ ]
+}

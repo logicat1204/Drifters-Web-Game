@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Engine Lab · After Hours</title>
+<style>body{margin:0;padding:32px;background:#0b0b0e;color:#fff;font:18px/1.5 system-ui}button,select{font:inherit;padding:8px 16px;margin:4px;background:#ffd400;color:#000;border:0;cursor:pointer;font-weight:700}input[type=range]{width:420px}#rpm{font:700 56px system-ui}code{background:#222;padding:2px 6px}</style></head><body>
+<h1>Engine Lab</h1>
+<p>Sirve esta carpeta (<code>npx serve .</code>) y abre esta página. Mantén <b>W</b> o el botón para acelerar; suelta para retención (aparecen los pops).</p>
+<select id="fam"></select><button id="start">Iniciar audio</button><button id="gas">ACELERAR (mantener)</button>
+<div id="rpm">0 rpm</div>
+<label>RPM <input id="rs" type="range" min="0" max="1" step="0.001" value="0"></label>
+<label><input id="auto" type="checkbox" checked> simulación automática de RPM</label>
+<script>
+let ctx, bank, layers=[], pops=[], rpm=800, thr=0, keyDown=false, lastPop=0, prevThr=0;
+const $=id=>document.getElementById(id);
+async function getBuf(u){const r=await fetch('engines_v2/'+u);return ctx.decodeAudioData(await r.arrayBuffer());}
+async function load(key){
+  layers.forEach(l=>{try{l.src.stop()}catch(e){}});layers=[];
+  bank=await (await fetch('engines_v2/'+key+'/bank.json')).json();
+  for(const lp of bank.loops){const b=await getBuf(lp.file);const src=ctx.createBufferSource();src.buffer=b;src.loop=true;
+    const g=ctx.createGain();g.gain.value=0;src.connect(g).connect(master);src.start();layers.push({...lp,src,g});}
+  pops=[];for(const p of bank.pops)pops.push(await getBuf(p));
+  rpm=bank.idle_rpm;
+}
+let master;
+const sm=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)};
+function tick(t){
+  if(!bank){requestAnimationFrame(tick);return;}
+  const dt=1/60;const {idle_rpm:idle,redline_rpm:red}=bank;
+  const gas=keyDown;
+  if($('auto').checked){thr+=((gas?1:0)-thr)*0.15;rpm+= (gas?(red-rpm)*0.45:-(rpm-idle)*0.35)*dt;}
+  else{rpm=idle+(red-idle)*$('rs').value;thr+=((gas?1:0)-thr)*0.15;}
+  rpm=Math.min(red,Math.max(idle,rpm));
+  $('rpm').textContent=Math.round(rpm)+' rpm';
+  const pts=[...new Set(bank.loops.map(l=>l.rpm))].sort((a,b)=>a-b);
+  const offW=(1-thr)*sm((rpm-idle)/(0.3*(red-idle)));const onW=1-offW;
+  for(const l of layers){
+    const i=pts.indexOf(l.rpm);const lo=pts[i-1],hi=pts[i+1];let w;
+    if(lo===undefined)w=rpm<=l.rpm?1:rpm<hi?(hi-rpm)/(hi-l.rpm):0;
+    else if(hi===undefined)w=rpm>=l.rpm?1:rpm>lo?(rpm-lo)/(l.rpm-lo):0;
+    else w=rpm<l.rpm?Math.max(0,(rpm-lo)/(l.rpm-lo)):Math.max(0,(hi-rpm)/(hi-l.rpm));
+    w=Math.sqrt(w)*(l.state==='on'?onW:offW)*Math.pow(10,l.gain_db/20)*(l.state==='on'?0.4+0.6*thr:1);
+    l.g.gain.setTargetAtTime(w,ctx.currentTime,0.03);
+    l.src.playbackRate.setTargetAtTime(rpm/l.rpm,ctx.currentTime,0.03);
+  }
+  if(prevThr>0.5&&thr<0.5&&rpm>red*0.55&&performance.now()-lastPop>300){firePops();}
+  prevThr=thr;requestAnimationFrame(tick);
+}
+function firePops(){lastPop=performance.now();const n=1+Math.floor(Math.random()*3);
+  for(let i=0;i<n;i++)setTimeout(()=>{const s=ctx.createBufferSource();s.buffer=pops[Math.floor(Math.random()*pops.length)];
+    const g=ctx.createGain();g.gain.value=0.45;s.connect(g).connect(master);s.start();},i*120+Math.random()*80);}
+(async()=>{const top=await (await fetch('engines_v2/banks.json')).json();
+  for(const k of Object.keys(top.families)){const o=document.createElement('option');o.value=k;o.textContent=k;$('fam').appendChild(o);}})();
+$('start').onclick=async()=>{ctx=ctx||new AudioContext();master=master||ctx.createGain();master.gain.value=0.8;master.connect(ctx.destination);await load($('fam').value);requestAnimationFrame(tick);};
+$('fam').onchange=()=>ctx&&load($('fam').value);
+const g=$('gas');g.onpointerdown=()=>keyDown=true;g.onpointerup=g.onpointerleave=()=>keyDown=false;
+addEventListener('keydown',e=>{if(e.key==='w'||e.key==='W')keyDown=true});addEventListener('keyup',e=>{if(e.key==='w'||e.key==='W')keyDown=false});
+</script></body></html>

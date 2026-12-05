@@ -40,6 +40,7 @@
     "test:replay": "node tests/race-replay-flow.mjs",
     "test:navigation-story": "node tests/navigation-story-flow.mjs",
     "test:audio-balance": "node tests/audio-balance-flow.mjs",
+    "test:engines": "node --test tests/driving-audio.test.mjs && node tests/engine-pack-flow.mjs",
     "assets:course-paths": "node scripts/trace-course-references.mjs && node scripts/assemble-course-paths.mjs",
     "preview:courses": "node scripts/preview-course-remake.mjs",
     "bench:balance": "node scripts/bench-course-balance.mjs",

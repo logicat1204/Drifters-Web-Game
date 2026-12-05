@@ -1,0 +1,74 @@
+{
+ "label": "exotico",
+ "cylinders_events_per_cycle": 10,
+ "idle_rpm": 1000,
+ "redline_rpm": 9000,
+ "loops": [
+  {
+   "file": "exotic/on_01000.wav",
+   "state": "on",
+   "rpm": 1000.0,
+   "gain_db": -9.0
+  },
+  {
+   "file": "exotic/off_01000.wav",
+   "state": "off",
+   "rpm": 1000.0,
+   "gain_db": -17.0
+  },
+  {
+   "file": "exotic/on_02700.wav",
+   "state": "on",
+   "rpm": 2700.0,
+   "gain_db": -7.1
+  },
+  {
+   "file": "exotic/off_02700.wav",
+   "state": "off",
+   "rpm": 2700.0,
+   "gain_db": -15.1
+  },
+  {
+   "file": "exotic/on_04500.wav",
+   "state": "on",
+   "rpm": 4500.0,
+   "gain_db": -5.1
+  },
+  {
+   "file": "exotic/off_04500.wav",
+   "state": "off",
+   "rpm": 4500.0,
+   "gain_db": -13.1
+  },
+  {
+   "file": "exotic/on_06300.wav",
+   "state": "on",
+   "rpm": 6300.0,
+   "gain_db": -3.0
+  },
+  {
+   "file": "exotic/off_06300.wav",
+   "state": "off",
+   "rpm": 6300.0,
+   "gain_db": -11.0
+  },
+  {
+   "file": "exotic/on_08104.wav",
+   "state": "on",
+   "rpm": 8104.1,
+   "gain_db": -1.0
+  },
+  {
+   "file": "exotic/off_08104.wav",
+   "state": "off",
+   "rpm": 8104.1,
+   "gain_db": -9.0
+  }
+ ],
+ "pops": [
+  "exotic/pop_1.wav",
+  "exotic/pop_2.wav",
+  "exotic/pop_3.wav",
+  "exotic/pop_4.wav"
+ ]
+}

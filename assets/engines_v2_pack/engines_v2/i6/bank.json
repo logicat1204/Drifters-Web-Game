@@ -1,0 +1,74 @@
+{
+ "label": "6 cilindros",
+ "cylinders_events_per_cycle": 6,
+ "idle_rpm": 800,
+ "redline_rpm": 7200,
+ "loops": [
+  {
+   "file": "i6/on_00800.wav",
+   "state": "on",
+   "rpm": 800.0,
+   "gain_db": -9.0
+  },
+  {
+   "file": "i6/off_00800.wav",
+   "state": "off",
+   "rpm": 800.0,
+   "gain_db": -17.0
+  },
+  {
+   "file": "i6/on_02160.wav",
+   "state": "on",
+   "rpm": 2160.0,
+   "gain_db": -7.1
+  },
+  {
+   "file": "i6/off_02160.wav",
+   "state": "off",
+   "rpm": 2160.0,
+   "gain_db": -15.1
+  },
+  {
+   "file": "i6/on_03600.wav",
+   "state": "on",
+   "rpm": 3600.0,
+   "gain_db": -5.1
+  },
+  {
+   "file": "i6/off_03600.wav",
+   "state": "off",
+   "rpm": 3600.0,
+   "gain_db": -13.1
+  },
+  {
+   "file": "i6/on_05040.wav",
+   "state": "on",
+   "rpm": 5040.0,
+   "gain_db": -3.0
+  },
+  {
+   "file": "i6/off_05040.wav",
+   "state": "off",
+   "rpm": 5040.0,
+   "gain_db": -11.0
+  },
+  {
+   "file": "i6/on_06477.wav",
+   "state": "on",
+   "rpm": 6477.4,
+   "gain_db": -1.0
+  },
+  {
+   "file": "i6/off_06477.wav",
+   "state": "off",
+   "rpm": 6477.4,
+   "gain_db": -9.0
+  }
+ ],
+ "pops": [
+  "i6/pop_1.wav",
+  "i6/pop_2.wav",
+  "i6/pop_3.wav",
+  "i6/pop_4.wav"
+ ]
+}

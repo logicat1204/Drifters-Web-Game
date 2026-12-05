@@ -1,0 +1,10 @@
+{
+ "version": 2,
+ "sampleRate": 44100,
+ "families": {
+  "i4": "i4/bank.json",
+  "i6": "i6/bank.json",
+  "rotary": "rotary/bank.json",
+  "exotic": "exotic/bank.json"
+ }
+}

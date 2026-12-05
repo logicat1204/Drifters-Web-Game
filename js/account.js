@@ -46,7 +46,7 @@ export class AccountClient {
   async refreshCatalog(){const data=await this.request('/api/avatar/catalog');installCosmetics(data.items.filter(i=>i.pack));}
   async init(){try{const [session]=await Promise.all([this.request('/api/session'),this.refreshCatalog(),this.loadBackgrounds()]);this.accept(session);$('auth-status').textContent='';$('auth-retry').classList.add('hidden');}catch(error){$('auth-status').textContent=error.message;$('auth-retry').classList.remove('hidden');}finally{this.ready=true;$('auth-submit').disabled=false;}}
   accept(data){this.user=data.user;this.csrf=data.csrf??this.csrf;this.renderIdentity();this.callbacks.onUser?.(this.user);if(this.user&&!this.user.onboarded&&!document.body.classList.contains('title-screen'))this.open(true);}
-  renderIdentity(){const user=this.user;document.body.classList.toggle('auth-required',!user?.onboarded);$('auth-gate').classList.toggle('hidden',!!user);$('account-close').classList.toggle('hidden',!user?.onboarded);}
+  renderIdentity(){const user=this.user;document.body.classList.toggle('auth-required',!user?.onboarded);$('auth-gate').classList.toggle('hidden',!!user);$('account-close').classList.toggle('hidden',!user?.onboarded);this.focusNote();}
   require(){if(this.user?.onboarded)return true;if(this.user)this.open(true);else $('auth-gate').classList.remove('hidden');return false;}
   mode(mode){
     this.authMode=mode;
@@ -147,7 +147,7 @@ export class AccountClient {
       button.append(image,name);grid.append(button);
     }
   }
-  open(first=false){if(!this.user)return;this.avatar3DEditor.hide();this.previousFocus=document.activeElement;$('account-panel').classList.remove('hidden');$('license-overlay').classList.remove('hidden');$('account-title').textContent=first?'TU PRIMERA LICENCIA.':'TU LICENCIA.';$('profile-username').textContent='@'+this.user.username;$('profile-display-name').value=this.user.displayName;this.showCarOptions();$('link-email-open').classList.toggle('hidden',this.user.hasEmail);this.background=this.user.licenseBackground;$('portrait-mode').value=this.user.portraitMode;this.selectedFocus=this.user.focusType;this.focusNote();this.draft=classicAvatar(this.user.avatar);this.baseDrafts={};this.formatDrafts={};this.refreshAvatarOptions();$('profile-status').textContent=first?'Confirma tu nombre, personaliza tu retrato y elige tu coche inicial.':'';this.tab('profile');this.renderBackground();$('profile-display-name').focus({preventScroll:true});$('account-panel').scrollTop=0;}
+  open(first=false){if(!this.user)return;this.avatar3DEditor.hide();this.previousFocus=document.activeElement;$('account-panel').classList.remove('hidden');$('license-overlay').classList.remove('hidden');$('account-title').textContent=first?'TU PRIMERA LICENCIA.':'TU LICENCIA.';$('profile-username').textContent='@'+this.user.username;$('profile-display-name').value=this.user.displayName;this.showCarOptions();$('link-email-open').classList.toggle('hidden',this.user.hasEmail);this.background=this.user.licenseBackground;$('portrait-mode').value=this.user.portraitMode;this.draft=classicAvatar(this.user.avatar);this.baseDrafts={};this.formatDrafts={};this.refreshAvatarOptions();$('profile-status').textContent=first?'Confirma tu nombre, personaliza tu retrato y elige tu coche inicial.':'';this.tab('profile');this.renderBackground();$('profile-display-name').focus({preventScroll:true});$('account-panel').scrollTop=0;}
   showCarOptions(){
     const select=$('profile-car'),choosing=!this.user.onboarded&&!this.user.cars.length;
     $('profile-starter').classList.toggle('hidden',!choosing);
@@ -165,19 +165,39 @@ export class AccountClient {
   }
   refreshAvatarOptions(){for(const [key,items] of Object.entries(avatarOptions(this.draft.base,this.draft.rig))){const select=$('avatar-'+key);if(!select)continue;const owned=items.filter(([id])=>!['hair','eyes','mouth','outfit','accessory','makeup','bottom'].includes(key)||!this.user?.cosmetics||this.user.cosmetics.includes(cosmeticId(this.draft.base,key,id)));select.replaceChildren(...owned.map(([id,name])=>new Option(name,id)));select.value=this.draft[key];}}
   openFocus(){
+    if(!this.require())return;
+    $('profile-focus-status').textContent='';
     $('profile-focus-options').replaceChildren(...Object.values(FOCUS_TYPES).map(type=>{
       const item=document.createElement('div'),button=document.createElement('button'),detail=document.createElement('p');
-      const unlocked=this.user.focusUnlocked.includes(type.id),selected=this.selectedFocus===type.id;
+      const unlocked=this.user.focusUnlocked.includes(type.id),selected=this.user.focusType===type.id;
       button.type='button';button.className='secondary-button';button.disabled=!unlocked&&type.id!=='balance';
       button.textContent=type.name;button.setAttribute('aria-pressed',String(selected));
       detail.textContent=type.description+'.'+(unlocked?'':` ${type.unlock}.`);
       detail.style.borderColor=type.color;
-      button.onclick=()=>{this.selectedFocus=type.id;this.focusNote();$('profile-focus-dialog').close();};
+      button.onclick=()=>this.selectFocus(type.id);
       item.append(button,detail);return item;
     }));
     $('profile-focus-dialog').showModal();
   }
-  focusNote(){$('profile-focus-name').textContent=(FOCUS_TYPES[this.selectedFocus]||FOCUS_TYPES.balance).name;}
+  focusNote(){
+    const type=FOCUS_TYPES[this.user?.focusType]||FOCUS_TYPES.balance,button=$('profile-focus-open');
+    $('profile-focus-name').textContent=type.name;
+    button.style.setProperty('--focus-color',type.color);
+    button.setAttribute('aria-label',`Superconcentración: ${type.name}. Presiona aquí para cambiar`);
+    button.disabled=!this.user?.onboarded;
+  }
+  async selectFocus(type){
+    if(this.savingFocus)return;
+    if(type===this.user.focusType){$('profile-focus-dialog').close();return;}
+    const userId=this.user.id;
+    this.savingFocus=true;$('profile-focus-options').inert=true;$('profile-focus-status').textContent='Guardando selección…';
+    try{
+      const data=await this.request('/api/profile',{method:'PATCH',body:JSON.stringify({focusType:type})});
+      if(this.user?.id!==userId)return;
+      this.accept(data);$('profile-focus-dialog').close();
+    }catch(error){$('profile-focus-status').textContent=error.message;}
+    finally{this.savingFocus=false;$('profile-focus-options').inert=false;}
+  }
   changeBase(base){this.baseDrafts??={};const rig=this.draft.rig||'portrait-v2';this.baseDrafts[rig+this.draft.base]={...this.draft};const {skin,hairColor,outfitColor}=this.draft;this.draft=this.baseDrafts[rig+base]||{...(this.draft.version===3?defaultAvatar3D(base):rig===ANIME_RIG?animeAvatar({base}):{...defaultAvatar(base),rig:'portrait-v2'}),skin,hairColor,outfitColor};this.refreshAvatarOptions();}
   setAvatarFormat(rig){this.formatDrafts??={};this.formatDrafts[(this.draft.rig||'portrait-v2')+this.draft.base]={...this.draft};const base=this.draft.base;this.draft=this.formatDrafts[rig+base]||(rig==='vrm-v1'?defaultAvatar3D(base):rig===ANIME_RIG?animeAvatar({base}):{...defaultAvatar(base),rig:'portrait-v2'});this.refreshAvatarOptions();this.preview();}
   close(force=false){if(!force&&!this.user?.onboarded)return;if(this.savingProfile&&!force)return;this.avatar3DEditor.hide();for(const id of ['profile-focus-dialog','link-email-dialog','cosmetic-dialog'])$(id).close();$('account-panel').classList.add('hidden');$('license-overlay').classList.add('hidden');this.previousFocus?.focus();}
@@ -188,7 +208,7 @@ export class AccountClient {
     if(this.savingProfile)return;
     $('profile-save').disabled=true;
     const userId=this.user.id,first=!this.user.onboarded,car=$('profile-car');
-    const values={displayName:$('profile-display-name').value,focusType:this.selectedFocus,portraitMode:$('portrait-mode').value,avatar:{...this.draft},licenseBackground:this.background,complete:true};
+    const values={displayName:$('profile-display-name').value,portraitMode:$('portrait-mode').value,avatar:{...this.draft},licenseBackground:this.background,complete:true};
     if(!car.disabled)values.defaultCar=car.value;
     try{
       this.savingProfile=true;$('profile-form').inert=true;$('account-logout').disabled=true;
