@@ -16,6 +16,7 @@ import {FOCUS_TYPES} from '../js/focus.mjs';
 import {emailAddress,duplicateEmail,emailAlreadyLinked,invalidCredentials} from './account-email.mjs';
 import {assertShopEra,shopCars} from './shop-cars.mjs';
 import {cardChest,cardReceipt,cardSalePrice,checkCardSale,openCardChest} from './collectibles.mjs';
+import {saveResult} from './cloud-save.mjs';
 import {compressEvidence,seasonAt,settledBefore,seasonBounds,seasonAward,standings} from './ranked.mjs';
 const scrypt=promisify(scryptCallback),root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 export const hashToken=value=>createHash('sha256').update(value).digest('hex');
@@ -136,6 +137,20 @@ export class Store {
     this.dummySalt=randomBytes(16).toString('hex');this.dummyHash=null;
   }
   available(name){return !this.db.prepare('SELECT 1 FROM users WHERE username=? COLLATE NOCASE').get(username(name));}
+  cloudSave(id){
+    this.db.exec('CREATE TABLE IF NOT EXISTS cloud_saves(user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,revision INTEGER NOT NULL,digest TEXT NOT NULL,data TEXT NOT NULL)');
+    return this.db.prepare('SELECT revision,digest,data FROM cloud_saves WHERE user_id=?').get(id)??null;
+  }
+  putCloudSave(id,{revision,digest,data}){
+    this.db.exec('BEGIN IMMEDIATE');
+    try{
+      const current=this.cloudSave(id);
+      const result=current?.digest===digest||(current?.revision??0)!==revision?saveResult(current,digest):{revision:revision+1,digest};
+      if(result.revision!==current?.revision)this.db.prepare('INSERT INTO cloud_saves VALUES(?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET revision=excluded.revision,digest=excluded.digest,data=excluded.data').run(id,result.revision,digest,data);
+      this.db.exec('COMMIT');
+      return result;
+    }catch(error){this.db.exec('ROLLBACK');throw error;}
+  }
   syncCosmetics(){const insert=this.db.prepare('INSERT OR IGNORE INTO cosmetics(id,slot,rig) VALUES(?,?,?)');for(const item of COSMETICS)insert.run(item.id,item.slot,item.rig);}
   markChapterStory(id,chapter,phase){
     checkChapterStory(this.progression(id).campaign.map(s=>s.id),chapter,phase);

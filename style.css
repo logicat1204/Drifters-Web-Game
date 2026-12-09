@@ -224,6 +224,13 @@ body #touch-controls{display:block;position:absolute;inset:0;pointer-events:none
 .license-popup p{font-size:13px;line-height:1.6;color:#c0ccd2;margin:0 0 15px}
 .license-popup button{margin:4px 0}
 .license-popup button:disabled{opacity:.5}
+.desktop-profile-dialog label{display:block;margin:9px 0 3px;font-size:13px}
+.desktop-profile-dialog input:not([type=checkbox]),.desktop-profile-dialog select{display:block;width:100%;padding:10px;background:#172631;color:#edf1f3;border:1px solid #576977}
+.desktop-profile-dialog #desktop-remember,.desktop-profile-dialog .desktop-remember,#auth-form .desktop-remember{display:flex;align-items:center;gap:8px;margin:12px 0 0;font:13px/1.4 var(--sans);letter-spacing:0}
+.desktop-profile-dialog [role=status]:empty{display:none}
+.desktop-profile-dialog [role=status]{margin-top:9px}
+#desktop-link-open{justify-self:start;min-height:34px;margin-bottom:8px}
+#desktop-conflict{margin-top:10px}
 #starter-dialog{width:min(1000px,calc(100% - 28px));max-height:calc(100% - 28px);padding:clamp(12px,2.6vw,26px);border-color:#607782;background:#111b25}
 .starter-heading{display:flex;align-items:center;gap:14px;margin-bottom:14px}
 .starter-heading img{width:clamp(43px,7vw,62px);aspect-ratio:1;object-fit:cover;object-position:center 32%;border:1px solid #b8c8c8;background:#1d3039}

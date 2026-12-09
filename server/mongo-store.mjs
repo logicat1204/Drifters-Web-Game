@@ -11,6 +11,7 @@ import {avatarSvg,campaignPayout,chestReward,checkChapterStory,checkRecordFilter
 import {emailAddress,duplicateEmail,emailAlreadyLinked,invalidCredentials} from './account-email.mjs';
 import {assertShopEra,shopCars} from './shop-cars.mjs';
 import {cardChest,cardReceipt,cardSalePrice,checkCardSale,openCardChest} from './collectibles.mjs';
+import {saveResult} from './cloud-save.mjs';
 import {compressEvidence,seasonAt,settledBefore,seasonBounds,seasonAward,standings} from './ranked.mjs';
 
 const noPhoto={projection:{password_hash:0,salt:0,'profile.photo':0,'profile.avatar_portrait':0}};
@@ -40,9 +41,19 @@ export class MongoStore {
   constructor(client,db,{now=()=>Date.now()}={}){
     this.client=client;this.pilots=db.collection('pilots');this.sessions=db.collection('sessions');
     this.runs=db.collection('runs');this.ledger=db.collection('economy_ledger');this.matches=db.collection('verified_online_matches');this.now=now;this.remote=true;
+    this.cloudSaves=db.collection('cloud_saves');
     this.dummySalt=randomBytes(16).toString('hex');
   }
   close(){return this.client.close();}
+  cloudSave(id){return this.cloudSaves.findOne({_id:id},{projection:{_id:0}});}
+  async putCloudSave(id,{revision,digest,data}){
+    const next={revision:revision+1,digest,data};
+    try{
+      const updated=await this.cloudSaves.updateOne({_id:id,revision,digest:{$ne:digest}},{$set:next},{upsert:revision===0});
+      if(updated.modifiedCount||updated.upsertedCount)return {revision:next.revision,digest};
+    }catch(error){if(error.code!==11000)throw error;}
+    return saveResult(await this.cloudSave(id),digest);
+  }
   syncCosmetics(){} // The live catalog comes from the same asset packs as SQLite.
   async available(name){return !await this.pilots.findOne({username_key:username(name).toLowerCase()},{projection:{_id:1}});}
   async register(name,pass,email=null){

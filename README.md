@@ -13,6 +13,16 @@ También puedes [jugar en línea](https://drifters-web-game.onrender.com/).
 
 El servidor usa la biblioteca WebSocket `ws` y admite SQLite local o MongoDB Atlas. Ejecuta `npm ci --omit=dev` la primera vez si falta `node_modules/`. JUGAR.bat instala las dependencias automáticamente. Con SQLite puedes jugar sin conexión a Internet. El servidor sigue siendo necesario para las cuentas, música y guardado de récords. Necesita un navegador con WebGL y aceleración gráfica. Para detener el servidor pulsa Ctrl+C en su ventana. Si el puerto está ocupado, usa `$env:PORT=4174; npm start` desde PowerShell y abre el puerto indicado.
 
+## Portable de Windows
+
+Con las dependencias instaladas, `npm run build:windows` genera un ZIP en `release/`. Extrae la carpeta completa y abre `TOUGE After Hours.exe`. Para probar la ventana de escritorio desde el código usa `npm run desktop`.
+
+**Continuar con juego offline** abre o crea un perfil por nombre. El ejecutable conserva las partidas en SQLite dentro de la carpeta `TOUGE After Hours` de los datos de aplicación de Windows. Puedes actualizar el juego reemplazando la carpeta extraída. Conserva la carpeta de datos para mantener tus partidas.
+
+Desde **Vincular cuenta online**, inicia sesión con correo o crea tu cuenta. El juego guarda en SQLite primero y respalda las partidas vinculadas en segundo plano. Al iniciar sesión en otro equipo, puede recuperar el respaldo. Si hay cambios distintos en dos equipos, el juego pide elegir una versión y archiva la otra localmente. Los récords verificados y la economía online se gestionan en el servidor.
+
+El ejecutable requiere que el servidor online ejecute esta versión para usar `/api/cloud-save`. Configura Atlas en el servidor siguiendo la [guía de MongoDB](docs/MONGODB-ATLAS.md). La app usa el sitio de Render del proyecto por defecto. Para probar otro despliegue HTTPS configura `TOUGE_ONLINE_URL` al arrancar el ejecutable.
+
 ## Tu licencia de piloto
 
 El usuario puede tener entre 3 y 24 letras y números, por ejemplo `TakumiFX24` o `Alvaroo`. El registro comprueba si está libre; las mayúsculas no crean otra cuenta con el mismo nombre. La contraseña debe tener al menos ocho caracteres. No se necesita correo electrónico. El nombre visible del piloto se puede editar por separado.

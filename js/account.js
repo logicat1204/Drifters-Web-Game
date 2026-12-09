@@ -5,6 +5,7 @@ import {AvatarEditor} from './avatar-editor.js';
 
 import {defaultAvatar3D,toAvatar3D,avatar3DSelectionKey} from './avatar-3d.mjs';
 import {FOCUS_TYPES} from './focus.mjs';
+import {DesktopProfile} from './desktop-profile.js';
 const $=id=>document.getElementById(id),time=s=>{const ms=Math.floor(s*1000);return `${Math.floor(ms/60000)}′${String(Math.floor(ms/1000)%60).padStart(2,'0')}″${String(ms%1000).padStart(3,'0')}`;};
 const label={base:'BASE',skin:'TONO DE PIEL',hair:'CABELLO',hairColor:'COLOR DEL CABELLO',eyes:'OJOS',mouth:'LABIOS',outfit:'ROPA',outfitColor:'COLOR DE ROPA',accessory:'ACCESORIO',makeup:'MAQUILLAJE',bottom:'ROPA INFERIOR',bottomColor:'COLOR INFERIOR'};
 const cosmeticLabels={outfit:'Ropa',hair:'Cabello',eyes:'Ojos',mouth:'Labios',accessory:'Accesorios',makeup:'Maquillaje'};
@@ -51,13 +52,14 @@ export class AccountClient {
     for(const id of ['records-track','records-car','records-source','records-weather','records-day','records-transmission'])$(id).onchange=()=>this.loadRecords();
     $('records-refresh').onclick=()=>this.loadRecords();$('auth-retry').onclick=()=>this.init();
     $('account-panel').addEventListener('keydown',e=>{if(e.code==='Escape'&&this.user?.onboarded){e.stopPropagation();this.close();}if(e.key==='Tab'){const focus=[...$('account-panel').querySelectorAll('button,input,select')].filter(x=>!x.disabled&&x.getClientRects().length);if(e.shiftKey&&document.activeElement===focus[0]){e.preventDefault();focus.at(-1)?.focus();}else if(!e.shiftKey&&document.activeElement===focus.at(-1)){e.preventDefault();focus[0]?.focus();}}});
+    this.desktopProfile=new DesktopProfile(this);
     this.avatarEditor=new AvatarEditor(this);this.avatar3DEditor={hide(){}};this.mode('login');this.init();
   }
-  async request(url,options={}){const response=await fetch(url,{...options,headers:{...(options.body?{'Content-Type':'application/json'}:{}),...(this.csrf?{'X-CSRF-Token':this.csrf}:{}),...options.headers}});let data;try{data=await response.json();}catch{throw Error('El servidor no respondió. Revisa que JUGAR.bat siga abierto.');}if(!response.ok){if(response.status===401&&url!=='/api/login'&&url!=='/api/profile/email'){this.user=null;this.csrf=null;this.close(true);this.renderIdentity();this.callbacks.onSessionLost?.();}const error=Error(data.error||'No se pudo completar la acción.');error.status=response.status;throw error;}return data;}
+  async request(url,options={}){const response=await fetch(url,{...options,headers:{...(options.body?{'Content-Type':'application/json'}:{}),...(this.csrf?{'X-CSRF-Token':this.csrf}:{}),...options.headers}});let data;try{data=await response.json();}catch{throw Error('El servidor no respondió. Revisa que JUGAR.bat siga abierto.');}if(!response.ok){if(response.status===401&&url!=='/api/login'&&url!=='/api/profile/email'&&!url.startsWith('/api/desktop/')){this.user=null;this.csrf=null;this.close(true);this.renderIdentity();this.callbacks.onSessionLost?.();}const error=Error(data.error||'No se pudo completar la acción.');error.status=response.status;throw error;}return data;}
   async refreshCatalog(){const data=await this.request('/api/avatar/catalog');installCosmetics(data.items.filter(i=>i.pack));}
   async init(){try{const [session]=await Promise.all([this.request('/api/session'),this.refreshCatalog(),this.loadBackgrounds()]);this.accept(session);$('auth-status').textContent='';$('auth-retry').classList.add('hidden');}catch(error){$('auth-status').textContent=error.message;$('auth-retry').classList.remove('hidden');}finally{this.ready=true;$('auth-submit').disabled=false;}}
-  accept(data){this.user=data.user;this.csrf=data.csrf??this.csrf;this.renderIdentity();this.callbacks.onUser?.(this.user);if(this.user&&!this.user.onboarded&&!document.body.classList.contains('title-screen'))this.open(true);}
-  renderIdentity(){const user=this.user;document.body.classList.toggle('auth-required',!user?.onboarded);$('auth-gate').classList.toggle('hidden',!!user);$('account-close').classList.toggle('hidden',!user?.onboarded);this.focusNote();}
+  accept(data){if(data.desktop&&!this.desktop)$('auth-remember').checked=false;this.desktop=data.desktop??this.desktop;this.user=data.user;this.csrf=data.csrf??this.csrf;this.renderIdentity();this.callbacks.onUser?.(this.user);if(this.user&&!this.user.onboarded&&!document.body.classList.contains('title-screen'))this.open(true);}
+  renderIdentity(){const user=this.user;document.body.classList.toggle('auth-required',!user?.onboarded);$('auth-gate').classList.toggle('hidden',!!user);$('account-close').classList.toggle('hidden',!user?.onboarded);this.focusNote();this.desktopProfile.update();if(this.desktop)$('legacy-login').classList.add('hidden');}
   require(){if(this.user?.onboarded)return true;if(this.user)this.open(true);else $('auth-gate').classList.remove('hidden');return false;}
   mode(mode){
     this.authMode=mode;
@@ -65,7 +67,7 @@ export class AccountClient {
       $('auth-'+id+'-row').classList.toggle('hidden',!visible);
       const field=$('auth-'+id);field.required=visible;field.disabled=!visible;
     }
-    $('legacy-login').classList.toggle('hidden',mode==='register');
+    $('legacy-login').classList.toggle('hidden',mode==='register'||!!this.desktop);
     $('legacy-login').textContent=mode==='legacy'?'Volver al acceso por correo':'Tengo una cuenta anterior';
     $('auth-username').autocomplete=mode==='register'?'off':'username';
     $('auth-email').autocomplete=mode==='register'?'email':'username';
@@ -78,12 +80,14 @@ export class AccountClient {
     if(!$('auth-form').reportValidity())return;
     const mode=this.authMode,password=$('auth-password').value;
     if(mode==='register'&&password!==$('auth-confirm').value){$('auth-status').textContent='Las contraseñas no coinciden.';return;}
-    const credentials={password};
+    const credentials={password,remember:$('auth-remember').checked};
     if(mode!=='legacy')credentials.email=$('auth-email').value;
     if(mode!=='login')credentials.username=$('auth-username').value;
     $('auth-submit').disabled=true;$('auth-status').textContent='Abriendo tu licencia…';
     try{
-      const data=await this.request('/api/'+(mode==='register'?'register':'login'),{method:'POST',body:JSON.stringify(credentials)});
+      if(this.desktop)credentials.mode=mode;
+      const route=this.desktop?'/api/desktop/connect':'/api/'+(mode==='register'?'register':'login');
+      const data=await this.request(route,{method:'POST',body:JSON.stringify(credentials)});
       $('auth-password').value=$('auth-confirm').value='';$('auth-status').textContent='';this.accept(data);
       if(mode==='legacy'&&!data.user.hasEmail)this.openLinkEmail();
     }catch(error){$('auth-status').textContent=error.message;}

@@ -1,0 +1,89 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {Store} from '../server/store.mjs';
+import {Accounts} from '../server/accounts.mjs';
+import {DesktopProfiles} from '../desktop/profiles.mjs';
+
+async function fixture(t,desktopOptions){
+  const store=new Store(':memory:'),accounts=new Accounts(store);
+  if(desktopOptions)accounts.desktop=new DesktopProfiles(store,desktopOptions);
+  const server=createServer(async(req,res)=>{
+    if(accounts.desktop&&!accounts.desktop.allows(req)){res.writeHead(403).end();return;}
+    if(!await accounts.handle(req,res,new URL(req.url,'http://localhost')))res.writeHead(404).end();
+  });
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  t.after(async()=>{await new Promise(resolve=>server.close(resolve));store.close();});
+  const origin='http://127.0.0.1:'+server.address().port;
+  let cookie='',csrf='';
+  async function request(name,method='GET',data,expected=200){
+    const response=await fetch(origin+'/api/'+name,{method,body:data===undefined?undefined:JSON.stringify(data),
+      headers:{Origin:origin,Cookie:cookie,'X-CSRF-Token':csrf,'Content-Type':'application/json',
+        ...(accounts.desktop?{'X-Touge-Desktop':accounts.desktop.secret}:{})}});
+    const json=await response.json();
+    assert.equal(response.status,expected,JSON.stringify(json));
+    const session=response.headers.getSetCookie()[0];
+    if(session)cookie=session.split(';')[0];
+    if(json.csrf)csrf=json.csrf;
+    return json;
+  }
+  return {origin,store,accounts,request};
+}
+
+test('desktop plays offline, links cloud, syncs after saving and restores the same private progress',async t=>{
+  const remote=await fixture(t);
+  function connection(){
+    let token,remembered,launched=false,online=true;
+    return {options:{
+      origin:remote.origin,token:()=>token,setToken:(value,remember)=>{token=value;remembered=remember;},
+      clearToken:()=>{token=null;},openOnline:()=>{launched=true;},
+      fetcher:(...args)=>online?fetch(...args):Promise.reject(Error('offline'))
+    },connected:()=>remembered,launched:()=>launched,network:state=>{online=state;}};
+  }
+  const first=connection(),pc=await fixture(t,first.options);
+  const secret=pc.accounts.desktop;
+  assert.equal((await fetch(pc.origin+'/api/desktop/status')).status,403);
+  const {user}=await pc.request('desktop/offline','POST',{username:'LocalPista'});
+  assert.equal(user.hasEmail,false);
+  await pc.request('profile','PATCH',{complete:true,defaultCar:'rx7'});
+  await pc.request('desktop/online','POST',{},401);
+
+  const auth={mode:'register',username:'CloudPista',email:'pilot@example.test',password:'CloudTest123',remember:true};
+  const linked=await pc.request('desktop/connect','POST',auth);
+  assert.equal(linked.user.id,user.id);
+  assert.equal(first.connected(),true);
+  // The initial backup is asynchronous. Let it settle before testing the next write.
+  while(secret.syncing)await new Promise(resolve=>setTimeout(resolve,10));
+  const link=secret.link(user.id);
+  assert.ok(link.revision>0);
+  assert.equal(remote.store.user(link.account_id).coins,0);
+  await pc.request('desktop/online','POST',{});
+  assert.equal(first.launched(),true);
+
+  first.network(false);
+  pc.store.db.prepare('UPDATE wallets SET balance=4000 WHERE user_id=?').run(user.id);
+  await secret.sync();
+  assert.equal(pc.store.user(user.id).coins,4000);
+  assert.equal((await pc.request('desktop/status')).saved,true);
+  first.network(true);
+  await secret.sync();
+  assert.ok(secret.link(user.id).revision>link.revision);
+  assert.equal(remote.store.user(link.account_id).coins,0);
+
+  const second=connection(),other=await fixture(t,second.options);
+  const restored=await other.request('desktop/connect','POST',{...auth,mode:'login',remember:false});
+  assert.equal(second.connected(),false);
+  assert.notEqual(restored.user.id,user.id);
+  assert.equal(restored.user.coins,4000);
+  assert.deepEqual(restored.user.cars,['rx7']);
+  while(other.accounts.desktop.syncing)await new Promise(resolve=>setTimeout(resolve,10));
+  other.store.db.prepare('UPDATE wallets SET balance=4150 WHERE user_id=?').run(restored.user.id);
+  await other.accounts.desktop.sync();
+  pc.store.db.prepare('UPDATE wallets SET balance=4200 WHERE user_id=?').run(user.id);
+  await secret.sync();
+  assert.equal((await pc.request('desktop/status')).conflict,true);
+  assert.equal(pc.store.user(user.id).coins,4200);
+  await pc.request('desktop/resolve','POST',{choice:'cloud'});
+  assert.equal(pc.store.user(user.id).coins,4150);
+  assert.equal(pc.store.db.prepare('SELECT COUNT(*) AS count FROM desktop_save_history').get().count,1);
+});

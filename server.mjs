@@ -13,7 +13,8 @@ import {CosmeticPacks} from './server/cosmetic-packs.mjs';
 import {installCosmetics} from './js/avatar.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
-loadDatabaseEnv();
+const desktopMode=process.env.TOUGE_DESKTOP==='1';
+if(!desktopMode)loadDatabaseEnv();
 const realRoot=await realpath(root);
 const songsRoot = path.join(root, 'songs');
 export const cosmeticPacks=new CosmeticPacks(root);
@@ -26,6 +27,7 @@ let onlineService;
 const types = { '.vrm':'model/gltf-binary', '.glb': 'model/gltf-binary', '.gif':'image/gif', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.m4a': 'audio/mp4', '.aac': 'audio/aac', '.flac': 'audio/flac', '.opus': 'audio/ogg', '.webm': 'audio/webm', '.ico': 'image/x-icon' };
 export const server = http.createServer(async (req, res) => {
   try {
+    if(desktopMode&&!accounts.desktop?.allows(req)){res.writeHead(403).end();return;}
     const requestUrl=new URL(req.url,'http://localhost');
     if(await accounts.handle(req,res,requestUrl,onlineService))return;
     if (!['GET', 'HEAD'].includes(req.method)) { res.writeHead(405).end(); return; }
@@ -75,7 +77,7 @@ export const server = http.createServer(async (req, res) => {
     else createReadStream(target, { start, end }).on('error', () => res.destroy()).pipe(res);
   } catch { res.writeHead(404).end('Not found'); }
 });
-export const online=onlineService=attachOnline(server,{accounts,store});
+export const online=onlineService=desktopMode?null:attachOnline(server,{accounts,store});
 if(store.remote)server.once('close',()=>void store.close());
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const port = Number(process.env.PORT) || 4173;
