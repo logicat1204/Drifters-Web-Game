@@ -2,13 +2,14 @@
 cd /d "%~dp0"
 where node >nul 2>nul
 if errorlevel 1 (
-  echo Necesitas Node.js 24 LTS: https://nodejs.org
+  echo Instala Node.js 24 o 26 LTS: https://nodejs.org
   pause
   exit /b 1
 )
-node -e "if(Number(process.versions.node.split('.')[0]) !== 24) process.exit(1)"
+node -e "if(!['24', '26'].includes(process.versions.node.split('.')[0])) process.exit(1)"
 if errorlevel 1 (
-  echo Actualiza a Node.js 24 LTS para usar SQLite y las cuentas de piloto.
+  echo JUGAR.bat requiere Node.js 24 o 26 LTS. Version detectada:
+  node --version
   pause
   exit /b 1
 )

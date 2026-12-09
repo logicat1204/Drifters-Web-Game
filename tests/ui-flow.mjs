@@ -15,19 +15,22 @@ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const base=`htt
 const browser=await chromium.launch({headless:true,...(process.env.BROWSER_EXECUTABLE?{executablePath:process.env.BROWSER_EXECUTABLE}:{}),args:process.env.RENDER_BACKEND==='native'?[]:['--use-angle=swiftshader','--enable-unsafe-swiftshader']}),errors=[],contexts=[];
 const waitHidden=locator=>locator.waitFor({state:'hidden',timeout:15000});
 async function pageFor(){const ctx=await browser.newContext({viewport:{width:1280,height:800}});contexts.push(ctx);const page=await ctx.newPage();page.on('pageerror',error=>errors.push(error.message));await page.goto(base);await page.waitForFunction(()=>window.touge?.state.screen==='title');await page.keyboard.press('Enter');await page.locator('#auth-submit').waitFor({state:'visible'});await page.waitForFunction(()=>!document.getElementById('auth-submit').disabled);return page;}
-async function register(page,username,car='ae86',displayName=username){await page.locator('[data-auth-mode=register]').click();await page.locator('#auth-username').fill(username);await page.locator('#auth-email').fill(username.toLowerCase()+'@example.test');await page.locator('#auth-password').fill('DisposablePassword24');await page.locator('#auth-confirm').fill('DisposablePassword24');const registered=page.waitForResponse(r=>r.url().endsWith('/api/register')&&r.request().method()==='POST');await page.locator('#auth-submit').click();const response=await registered;assert.equal(response.status(),200,await response.text());await page.locator('#account-panel').waitFor({state:'visible'});await page.locator('#profile-display-name').fill(displayName);await page.locator('#profile-car').selectOption(car);}
+async function register(page,username,displayName=username){await page.locator('[data-auth-mode=register]').click();await page.locator('#auth-username').fill(username);await page.locator('#auth-email').fill(username.toLowerCase()+'@example.test');await page.locator('#auth-password').fill('DisposablePassword24');await page.locator('#auth-confirm').fill('DisposablePassword24');const registered=page.waitForResponse(r=>r.url().endsWith('/api/register')&&r.request().method()==='POST');await page.locator('#auth-submit').click();const response=await registered;assert.equal(response.status(),200,await response.text());await page.locator('#account-panel').waitFor({state:'visible'});await page.locator('#profile-display-name').fill(displayName);}
 async function chooseCosmetic(page,slot,id){
   await page.locator('#avatar-tab-'+slot).click();
   await page.locator('[data-choice="'+slot+':'+id+'"]').click();
 }
 async function openLicense(page){if(await page.locator('#main-menu').isVisible())await page.locator('#main-menu-actions [data-action=profile]').click();else{await page.locator('#header [data-action=home]').click();await page.locator('#main-menu-actions [data-action=profile]').click();}}
-async function save(page){
-  const first=await page.locator('#profile-starter').isVisible();
+async function save(page,car){
   await page.locator('#profile-save').click();await waitHidden(page.locator('#account-panel'));
-  if(first)await page.locator('#welcome-dialog button[value=menu]').click();
+  if(car){
+    await page.locator('[data-starter-car='+car+']').click();
+    await page.locator('#starter-confirm').click();
+    await page.locator('#welcome-dialog button[value=menu]').click();
+  }
 }
 try{
-  const host=await pageFor();await register(host,'ConceptPilot24','r32','Akina Runner');
+  const host=await pageFor();await register(host,'ConceptPilot24','Akina Runner');
   await host.getByRole('combobox',{name:'Estilo de avatar'}).selectOption('portrait-v2');
   await chooseCosmetic(host,'hair','spiked');await chooseCosmetic(host,'accessory','cap');
   await host.getByRole('button',{name:'MUJER',exact:true}).click();
@@ -37,7 +40,7 @@ try{
   await host.getByRole('button',{name:'HOMBRE',exact:true}).click();assert.equal(await host.locator('#avatar-hair').inputValue(),'spiked');assert.equal(await host.locator('#avatar-accessory').inputValue(),'cap');
   await host.locator('#profile-preview').evaluate(img=>img.decode());await host.screenshot({path:path.join(root,'screenshots/licencia-avatar-hombre.png')});
   await host.getByRole('button',{name:'MUJER',exact:true}).click();assert.equal(await host.locator('#avatar-hair').inputValue(),'ponytail');assert.equal(await host.locator('#avatar-accessory').inputValue(),'glasses');assert.equal(await host.locator('#avatar-skin').inputValue(),'#a66e4f');
-  await host.locator('#profile-preview').evaluate(img=>img.decode());await host.screenshot({path:path.join(root,'screenshots/licencia-avatar-editor.png')});await save(host);
+  await host.locator('#profile-preview').evaluate(img=>img.decode());await host.screenshot({path:path.join(root,'screenshots/licencia-avatar-editor.png')});await save(host,'r32');
   const me=await (await host.request.get(base+'/api/session')).json();assert.equal(me.user.defaultCar,'r32');assert.equal(me.user.avatar.base,'female');assert.equal(me.user.displayName,'Akina Runner');
   store.db.prepare('UPDATE wallets SET balance=850 WHERE user_id=?').run(me.user.id);store.buy(me.user.id,'car','mr2');
   await host.reload();await host.locator('#title-enter').click();
@@ -48,7 +51,7 @@ try{
   const r=createRace(CARS[3],makeTrack(TRACKS[0]),{mode:'time'});Object.assign(r,{s:r.track.length,elapsed:132.456,finished:true,won:true});r.skill.points=1200;store.addRun('ui-record',me.user.id,r);
   await openLicense(host);await host.locator('[data-license-tab=records]').click();await host.locator('#records-board li').waitFor();assert.match(await host.locator('#course-record').innerText(),/Akina Runner/);assert.match(await host.locator('#personal-records').innerText(),/2′12″456/);await host.screenshot({path:path.join(root,'screenshots/licencia-records.png')});await host.locator('#account-close').click();
   await openPlayMode(host,'online');await host.locator('[data-online-mode=public]').click();await host.locator('[data-online-tab=create]').click();await host.locator('#online-public').check();await host.locator('#online-create').click();await host.locator('#online-room').waitFor({state:'visible'});const code=await host.locator('#online-code-label').innerText();assert.equal((await (await host.request.get(base+'/api/rooms')).json()).rooms.length,1);
-  const guests=[];for(const [i,car] of ['ae86','rx7','r32'].entries()){const page=await pageFor();await register(page,'NewDriver'+i,car,'Driver '+(i+2));await save(page);await openPlayMode(page,'online');await page.locator('[data-online-mode=public]').click();if(i===0){await page.locator('#online-refresh').click();await page.locator('.public-room button').waitFor();await page.screenshot({path:path.join(root,'screenshots/online-salas-publicas.png')});await page.locator('.public-room button').click();}else{await page.locator('#online-private-open').click();await page.locator('#online-code').fill(base+'/?room='+code);await page.locator('#online-join').click();}await page.locator('#online-room').waitFor({state:'visible'});guests.push(page);}
+  const guests=[];for(const [i,car] of ['ae86','rx7','r32'].entries()){const page=await pageFor();await register(page,'NewDriver'+i,'Driver '+(i+2));await save(page,car);await openPlayMode(page,'online');await page.locator('[data-online-mode=public]').click();if(i===0){await page.locator('#online-refresh').click();await page.locator('.public-room button').waitFor();await page.screenshot({path:path.join(root,'screenshots/online-salas-publicas.png')});await page.locator('.public-room button').click();}else{await page.locator('#online-private-open').click();await page.locator('#online-code').fill(base+'/?room='+code);await page.locator('#online-join').click();}await page.locator('#online-room').waitFor({state:'visible'});guests.push(page);}
   assert.equal((await (await host.request.get(base+'/api/rooms')).json()).rooms.length,0,'full public rooms disappear');assert.deepEqual([...online.rooms.rooms.values()][0].players.values().map(p=>p.car).toArray(),['mr2','ae86','rx7','r32']);
   await host.screenshot({path:path.join(root,'screenshots/online-usuarios-salas.png')});for(const page of [host,...guests])await page.locator('#online-ready').click();await host.locator('#online-start').click();await host.locator('#race').waitFor({state:'visible'});await guests[0].locator('#race').waitFor({state:'visible'});
   for(const page of [host,...guests]){await page.locator('[data-action=pause]').click();await page.locator('#pause-panel [data-action=quit]').click();await page.locator('#online-entry').waitFor({state:'visible'});}

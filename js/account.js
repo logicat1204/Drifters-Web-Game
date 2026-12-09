@@ -15,7 +15,18 @@ export class AccountClient {
     this.backgrounds=[];
     for(const [key,items] of Object.entries(AVATAR_OPTIONS)){const field=document.createElement('label');field.textContent=label[key];const select=document.createElement('select');select.id='avatar-'+key;select.setAttribute('aria-label',label[key]);for(const [id,name] of items)select.add(new Option(name,id));select.onchange=()=>{if(key==='base')this.changeBase(select.value);else this.draft[key]=select.value;this.preview();};field.append(select);$('avatar-options').append(field);}
     $('profile-display-name').oninput=()=>this.preview();
-    $('profile-car').onchange=()=>this.describeCar();
+    for(const car of STARTER_CARS){
+      const button=document.createElement('button'),code=document.createElement('strong'),style=document.createElement('small');
+      button.type='button';button.dataset.starterCar=car.id;button.dataset.profile=car.profile;
+      button.setAttribute('aria-label',car.brand+' '+car.name+' · '+CAR_PROFILES[car.profile].name);
+      code.textContent=car.code;style.textContent=CAR_PROFILES[car.profile].name;
+      button.append(code,style);
+      button.onclick=()=>this.selectStarter(car);
+      $('starter-cars').append(button);
+    }
+    $('starter-back').onclick=()=>this.closeStarter(true);
+    $('starter-confirm').onclick=()=>this.confirmStarter();
+    $('starter-dialog').addEventListener('cancel',event=>{event.preventDefault();this.closeStarter(true);});
     for(const t of TRACKS)$('records-track').add(new Option(t.name,t.id));for(const c of CARS)$('records-car').add(new Option(c.code,c.id));
     document.querySelectorAll('[data-auth-mode]').forEach(b=>b.onclick=()=>this.mode(b.dataset.authMode));
     $('auth-form').onsubmit=e=>{e.preventDefault();this.authenticate();};$('auth-username').oninput=()=>this.availability();
@@ -147,21 +158,54 @@ export class AccountClient {
       button.append(image,name);grid.append(button);
     }
   }
-  open(first=false){if(!this.user)return;this.avatar3DEditor.hide();this.previousFocus=document.activeElement;$('account-panel').classList.remove('hidden');$('license-overlay').classList.remove('hidden');$('account-title').textContent=first?'TU PRIMERA LICENCIA.':'TU LICENCIA.';$('profile-username').textContent='@'+this.user.username;$('profile-display-name').value=this.user.displayName;this.showCarOptions();$('link-email-open').classList.toggle('hidden',this.user.hasEmail);this.background=this.user.licenseBackground;$('portrait-mode').value=this.user.portraitMode;this.draft=classicAvatar(this.user.avatar);this.baseDrafts={};this.formatDrafts={};this.refreshAvatarOptions();$('profile-status').textContent=first?'Confirma tu nombre, personaliza tu retrato y elige tu coche inicial.':'';this.tab('profile');this.renderBackground();$('profile-display-name').focus({preventScroll:true});$('account-panel').scrollTop=0;}
-  showCarOptions(){
-    const select=$('profile-car'),choosing=!this.user.onboarded&&!this.user.cars.length;
-    $('profile-starter').classList.toggle('hidden',!choosing);
-    select.disabled=!choosing;
-    if(!choosing)return;
-    select.replaceChildren();
-    const option=new Option('Elige uno de los tres estilos','');option.disabled=true;select.add(option);
-    for(const car of STARTER_CARS)select.add(new Option(`${car.brand} ${car.code} · ${CAR_PROFILES[car.profile].name}`,car.id));
-    select.value='';
-    this.describeCar();
+  open(first=false){if(!this.user)return;this.avatar3DEditor.hide();this.previousFocus=document.activeElement;$('account-panel').classList.remove('hidden');$('license-overlay').classList.remove('hidden');$('account-title').textContent=first?'TU PRIMERA LICENCIA.':'TU LICENCIA.';$('profile-username').textContent='@'+this.user.username;$('profile-display-name').value=this.user.displayName;$('profile-save').textContent=first&&!this.user.cars.length?'SIGUIENTE · ELEGIR AUTO ↗':'GUARDAR LICENCIA ↗';$('link-email-open').classList.toggle('hidden',this.user.hasEmail);this.background=this.user.licenseBackground;$('portrait-mode').value=this.user.portraitMode;this.draft=classicAvatar(this.user.avatar);this.baseDrafts={};this.formatDrafts={};this.refreshAvatarOptions();$('profile-status').textContent=first?'Confirma tu nombre y personaliza tu retrato.':'';this.tab('profile');this.renderBackground();$('profile-display-name').focus({preventScroll:true});$('account-panel').scrollTop=0;}
+  openStarter(){
+    $('starter-portrait').src=this.user.portraitUrl;
+    $('starter-intro').textContent=this.user.displayName+', el auto que elijas se añadirá gratis a tu garaje.';
+    $('starter-dialog').showModal();
+    this.selectStarter(null);
   }
-  describeCar(){
-    const car=CARS.find(c=>c.id===$('profile-car').value);
-    $('profile-car-note').textContent=car?CAR_PROFILES[car.profile].description:'Tu primer coche es gratis. Los otros estarán disponibles en la tienda.';
+  selectStarter(car){
+    this.starter=car;
+    const profile=car&&CAR_PROFILES[car.profile],confirm=$('starter-confirm');
+    for(const button of $('starter-cars').children)button.setAttribute('aria-pressed',String(button.dataset.starterCar===car?.id));
+    $('starter-preview').dataset.profile=car?.profile||'';
+    $('starter-car-name').textContent=car?car.brand+' '+car.name:'Compara los tres autos';
+    $('starter-style').textContent=profile?profile.name+' · '+profile.description:'Selecciona un auto para ver su estilo y sus estadísticas.';
+    $('starter-specs').textContent=car?`${car.power} CV · ${car.weight} kg · ${car.drive}`:'';
+    const labels=['Aceleración','Curvas','Velocidad punta'];
+    $('starter-stats').replaceChildren(...(car?.stats.map((value,index)=>{
+      const row=document.createElement('li'),label=document.createElement('span'),meter=document.createElement('meter'),score=document.createElement('b');
+      label.textContent=labels[index];meter.max=100;meter.value=value;score.textContent=value;
+      meter.setAttribute('aria-hidden','true');
+      row.append(label,meter,score);
+      return row;
+    })||[]));
+    confirm.textContent=car?'Elegir '+car.code:'Elegir auto';
+    confirm.disabled=!car;
+    $('starter-status').textContent='';
+    this.callbacks.onStarterScene?.(true,car?.id);
+  }
+  closeStarter(editAvatar=false){
+    const dialog=$('starter-dialog');
+    if(!dialog.open||editAvatar&&this.savingStarter)return;
+    dialog.close();
+    this.callbacks.onStarterScene?.(false);
+    if(editAvatar)this.open(true);
+  }
+  async confirmStarter(){
+    if(!this.user||!this.starter||this.savingStarter)return;
+    const userId=this.user.id,confirm=$('starter-confirm'),back=$('starter-back'),choices=$('starter-cars');
+    this.savingStarter=confirm.disabled=back.disabled=choices.inert=true;
+    $('starter-status').textContent='Guardando tu auto…';
+    try{
+      const data=await this.request('/api/profile',{method:'PATCH',body:JSON.stringify({complete:true,defaultCar:this.starter.id})});
+      if(this.user?.id!==userId)return;
+      this.closeStarter();
+      this.accept(data);
+      this.callbacks.onWelcome?.(data.user);
+    }catch(error){$('starter-status').textContent=error.message;}
+    finally{this.savingStarter=confirm.disabled=back.disabled=choices.inert=false;}
   }
   refreshAvatarOptions(){for(const [key,items] of Object.entries(avatarOptions(this.draft.base,this.draft.rig))){const select=$('avatar-'+key);if(!select)continue;const owned=items.filter(([id])=>!['hair','eyes','mouth','outfit','accessory','makeup','bottom'].includes(key)||!this.user?.cosmetics||this.user.cosmetics.includes(cosmeticId(this.draft.base,key,id)));select.replaceChildren(...owned.map(([id,name])=>new Option(name,id)));select.value=this.draft[key];}}
   openFocus(){
@@ -169,11 +213,12 @@ export class AccountClient {
     $('profile-focus-status').textContent='';
     $('profile-focus-options').replaceChildren(...Object.values(FOCUS_TYPES).map(type=>{
       const item=document.createElement('div'),button=document.createElement('button'),detail=document.createElement('p');
-      const unlocked=this.user.focusUnlocked.includes(type.id),selected=this.user.focusType===type.id;
-      button.type='button';button.className='secondary-button';button.disabled=!unlocked&&type.id!=='balance';
+      const unlocked=this.user.focusUnlocked.includes(type.id),selected=unlocked&&this.user.focusType===type.id;
+      item.dataset.locked=String(!unlocked);
+      button.type='button';button.className='secondary-button';button.disabled=!unlocked;
       button.textContent=type.name;button.setAttribute('aria-pressed',String(selected));
-      detail.textContent=type.description+'.'+(unlocked?'':` ${type.unlock}.`);
-      detail.style.borderColor=type.color;
+      detail.textContent=type.description+(unlocked?'':` Bloqueado. ${type.unlock}.`);
+      if(unlocked)detail.style.borderColor=type.color;
       button.onclick=()=>this.selectFocus(type.id);
       item.append(button,detail);return item;
     }));
@@ -181,13 +226,16 @@ export class AccountClient {
   }
   focusNote(){
     const type=FOCUS_TYPES[this.user?.focusType]||FOCUS_TYPES.balance,button=$('profile-focus-open');
+    const unlocked=this.user?.focusUnlocked.includes(type.id);
     $('profile-focus-name').textContent=type.name;
-    button.style.setProperty('--focus-color',type.color);
-    button.setAttribute('aria-label',`Superconcentración: ${type.name}. Presiona aquí para cambiar`);
+    $('profile-focus-hint').textContent=unlocked?'Cambiar especialidad':'Bloqueado · Ver requisito';
+    button.style.setProperty('--focus-type-color',type.color);
+    button.dataset.locked=String(!unlocked);
+    button.setAttribute('aria-label',`Superconcentración: ${type.name}. ${unlocked?'Cambiar especialidad':'Bloqueado. Ver requisito'}`);
     button.disabled=!this.user?.onboarded;
   }
   async selectFocus(type){
-    if(this.savingFocus)return;
+    if(this.savingFocus||!this.user?.focusUnlocked.includes(type))return;
     if(type===this.user.focusType){$('profile-focus-dialog').close();return;}
     const userId=this.user.id;
     this.savingFocus=true;$('profile-focus-options').inert=true;$('profile-focus-status').textContent='Guardando selección…';
@@ -200,16 +248,15 @@ export class AccountClient {
   }
   changeBase(base){this.baseDrafts??={};const rig=this.draft.rig||'portrait-v2';this.baseDrafts[rig+this.draft.base]={...this.draft};const {skin,hairColor,outfitColor}=this.draft;this.draft=this.baseDrafts[rig+base]||{...(this.draft.version===3?defaultAvatar3D(base):rig===ANIME_RIG?animeAvatar({base}):{...defaultAvatar(base),rig:'portrait-v2'}),skin,hairColor,outfitColor};this.refreshAvatarOptions();}
   setAvatarFormat(rig){this.formatDrafts??={};this.formatDrafts[(this.draft.rig||'portrait-v2')+this.draft.base]={...this.draft};const base=this.draft.base;this.draft=this.formatDrafts[rig+base]||(rig==='vrm-v1'?defaultAvatar3D(base):rig===ANIME_RIG?animeAvatar({base}):{...defaultAvatar(base),rig:'portrait-v2'});this.refreshAvatarOptions();this.preview();}
-  close(force=false){if(!force&&!this.user?.onboarded)return;if(this.savingProfile&&!force)return;this.avatar3DEditor.hide();for(const id of ['profile-focus-dialog','link-email-dialog','cosmetic-dialog'])$(id).close();$('account-panel').classList.add('hidden');$('license-overlay').classList.add('hidden');this.previousFocus?.focus();}
+  close(force=false){if(!force&&!this.user?.onboarded)return;if(this.savingProfile&&!force)return;if(force)this.closeStarter();this.avatar3DEditor.hide();for(const id of ['profile-focus-dialog','link-email-dialog','cosmetic-dialog'])$(id).close();$('account-panel').classList.add('hidden');$('license-overlay').classList.add('hidden');this.previousFocus?.focus();}
   tab(tab){if(!this.user?.onboarded&&tab==='records')return;document.querySelectorAll('[data-license-tab]').forEach(b=>{b.setAttribute('aria-selected',String(b.dataset.licenseTab===tab));b.disabled=!this.user.onboarded&&b.dataset.licenseTab==='records';});$('license-profile').classList.toggle('hidden',tab!=='profile');$('license-records').classList.toggle('hidden',tab!=='records');if(tab==='records')this.loadRecords();}
   preview(){const photo=$('portrait-mode').value==='photo',three=this.draft.version===3&&!photo;$('avatar-options').classList.toggle('hidden',photo);$('photo-options').classList.toggle('hidden',!photo);$('profile-preview').src=photo?(this.user.hasPhoto?'/api/profile/photo?v='+this.user.photoVersion:'/assets/avatars/v2/base-male.png'):this.draft.version===3&&this.user.avatar.version===3?this.user.portraitUrl:this.portraitPreview(this.draft,this.backgroundReady);this.avatarEditor.root.classList.toggle('hidden',photo||three);if(three)this.avatar3DEditor.render();else{if(this.avatar3DEditor.canvas)this.avatar3DEditor.hide();if(!photo)this.avatarEditor.render();}$('license-pilot-name').textContent=$('profile-display-name').value||this.user?.displayName||'Tu piloto';$('license-pilot-car').textContent=(CARS.find(c=>c.id===(this.user?.defaultCar||'ae86'))?.code||'AE86');}
   async uploadPhoto(){const file=$('profile-photo').files[0];if(!file)return;$('profile-save').disabled=true;$('profile-status').textContent='Preparando foto…';try{if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>8*1024*1024)throw Error('Elige una foto PNG, JPEG o WebP de hasta 8 MB.');const bitmap=await createImageBitmap(file);if(bitmap.width>12000||bitmap.height>12000){bitmap.close();throw Error('La imagen es demasiado grande.');}const canvas=document.createElement('canvas');canvas.width=512;canvas.height=640;const ctx=canvas.getContext('2d');ctx.fillStyle='#273c43';ctx.fillRect(0,0,512,640);const scale=Math.max(512/bitmap.width,640/bitmap.height),w=bitmap.width*scale,h=bitmap.height*scale;ctx.drawImage(bitmap,(512-w)/2,(640-h)/2,w,h);bitmap.close();const data=await this.request('/api/profile/photo',{method:'POST',body:JSON.stringify({image:canvas.toDataURL('image/jpeg',.86)})});this.user=data.user;this.renderIdentity();this.preview();$('profile-status').textContent='Foto cargada. Guarda tu perfil para usarla.';}catch(error){$('profile-status').textContent=error.message;}finally{$('profile-save').disabled=false;$('profile-photo').value='';}}
   async saveProfile(){
     if(this.savingProfile)return;
     $('profile-save').disabled=true;
-    const userId=this.user.id,first=!this.user.onboarded,car=$('profile-car');
-    const values={displayName:$('profile-display-name').value,portraitMode:$('portrait-mode').value,avatar:{...this.draft},licenseBackground:this.background,complete:true};
-    if(!car.disabled)values.defaultCar=car.value;
+    const userId=this.user.id,first=!this.user.onboarded,choosing=first&&!this.user.cars.length;
+    const values={displayName:$('profile-display-name').value,portraitMode:$('portrait-mode').value,avatar:{...this.draft},licenseBackground:this.background,complete:!choosing};
     try{
       this.savingProfile=true;$('profile-form').inert=true;$('account-logout').disabled=true;
       if(values.avatar.version===3&&values.portraitMode==='avatar'){
@@ -222,7 +269,15 @@ export class AccountClient {
       $('profile-status').textContent='Guardando tu licencia…';
       const data=await this.request('/api/profile',{method:'PATCH',body:JSON.stringify(values)});
       if(this.user?.id!==userId)return;
-      this.savingProfile=false;this.accept(data);$('profile-status').textContent='Licencia guardada.';this.close();
+      this.savingProfile=false;
+      if(choosing&&!data.user.onboarded){
+        this.user=data.user;
+        this.renderIdentity();
+        this.close(true);
+        this.openStarter();
+        return;
+      }
+      this.accept(data);$('profile-status').textContent='Licencia guardada.';this.close();
       if(first&&data.user.onboarded)this.callbacks.onWelcome?.(data.user);
     }catch(error){$('profile-status').textContent=error.message;}
     finally{this.savingProfile=false;$('profile-form').inert=false;$('profile-save').disabled=false;$('account-logout').disabled=false;}

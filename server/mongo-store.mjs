@@ -10,7 +10,7 @@ import {UPGRADES,VEHICLE_PARTS,stockBuild,validateBuild} from '../js/tuning.mjs'
 import {avatarSvg,campaignPayout,chestReward,checkChapterStory,checkRecordFilters,derivePassword,hashToken,nonCampaignPayout,password,profileUpdate,runDocument,username} from './store.mjs';
 import {emailAddress,duplicateEmail,emailAlreadyLinked,invalidCredentials} from './account-email.mjs';
 import {assertShopEra,shopCars} from './shop-cars.mjs';
-import {cardChest,cardReceipt,openCardChest} from './collectibles.mjs';
+import {cardChest,cardReceipt,cardSalePrice,checkCardSale,openCardChest} from './collectibles.mjs';
 import {compressEvidence,seasonAt,settledBefore,seasonBounds,seasonAward,standings} from './ranked.mjs';
 
 const noPhoto={projection:{password_hash:0,salt:0,'profile.photo':0,'profile.avatar_portrait':0}};
@@ -214,6 +214,28 @@ export class MongoStore {
     const result=await this.pilots.updateOne({_id:id,...(card===null?{}:{'cards.id':card})},{$set:{favorite_card:card}});
     if(!result.matchedCount)throw Error('Esta carta todavía no está en tu colección.');
     return this.cardInventory(id);
+  }
+  sellCard(id,card,key,catalog){
+    const _id='card-sale:'+id+':'+cardReceipt(key),reason='card-sale:'+card;
+    return this.transaction(async session=>{
+      const pilot=await this.pilot(id,session),prior=await this.ledger.findOne({_id},{session});
+      let cards=pilot.cards||[],favorite=pilot.favorite_card??null,balance=pilot.balance;
+      const coins=prior?checkCardSale(prior,reason):cardSalePrice(catalog,card);
+      if(!prior){
+        const copy=cards.find(item=>item.id===card);
+        if(!copy)throw Object.assign(Error('Ya no tienes unidades de esta carta.'),{status:409});
+        if(copy.quantity>1){
+          cards=cards.map(item=>item.id===card?{...item,quantity:item.quantity-1}:item);
+        }else{
+          cards=cards.filter(item=>item.id!==card);
+          if(favorite===card)favorite=null;
+        }
+        balance+=coins;
+        await this.pilots.updateOne({_id:id},{$set:{cards,favorite_card:favorite,balance}},{session});
+        await this.ledger.insertOne({_id,user_id:id,delta:coins,reason,run_id:null,created_at:this.now()},{session});
+      }
+      return {user:pilotView({...pilot,balance}),owned:cards,favorite,coins};
+    });
   }
   async buyCardChest(id,key,catalog){
     const receipt=cardReceipt(key),_id='card-chest:'+id+':'+receipt;

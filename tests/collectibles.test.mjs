@@ -27,6 +27,38 @@ test('card chests charge once, return the original draw and restrict favorites t
   }finally{store.close();}
 });
 
+test('card sales credit the server price once, preserve favorite copies and remove the last one',async()=>{
+  const store=new Store(':memory:');
+  try{
+    const {id}=await store.register('SellerPilot24','Card-sale-password');
+    const {id:other}=await store.register('OtherCards24','Card-sale-password');
+    const catalog=await cardCatalog();
+    const common=catalog.find(card=>card.tier==='common');
+    const legendary=catalog.find(card=>card.tier==='legendary');
+    assert.ok(legendary.salePrice>cardChest.price);
+    const grant=store.db.prepare('INSERT INTO owned_cards VALUES(?,?,?)');
+    grant.run(id,legendary.id,2);
+    grant.run(id,common.id,1);
+    store.setFavoriteCard(id,legendary.id);
+    const receipt=randomUUID();
+    assert.throws(()=>store.sellCard(other,legendary.id,receipt,catalog),/no tienes unidades/);
+
+    const first=store.sellCard(id,legendary.id,receipt,catalog);
+    assert.equal(first.user.coins,legendary.salePrice);
+    assert.equal(first.owned.find(card=>card.id===legendary.id).quantity,1);
+    assert.equal(first.favorite,legendary.id);
+    assert.deepEqual(store.sellCard(id,legendary.id,receipt,[]),first);
+    assert.throws(()=>store.sellCard(id,common.id,receipt,catalog),/otra carta/);
+
+    const last=store.sellCard(id,legendary.id,randomUUID(),catalog);
+    assert.deepEqual(last.owned.map(({id,quantity})=>[id,quantity]),[[common.id,1]]);
+    assert.equal(last.favorite,null);
+    assert.throws(()=>store.sellCard(id,legendary.id,randomUUID(),catalog),/no tienes unidades/);
+    assert.equal(store.sellCard(id,common.id,randomUUID(),catalog).user.coins,2*legendary.salePrice+common.salePrice);
+    assert.equal(store.user(other).coins,0);
+  }finally{store.close();}
+});
+
 test('MF Ghost inventory unlocks with its campaign world and verified records pay once',async()=>{
   const store=new Store(':memory:');
   try{

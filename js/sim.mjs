@@ -52,9 +52,9 @@ export function repositionRace(r){
   return true;
 }
 export const CAR_PROFILES={
-  agile:{name:'SKILLER',description:'Ligero y técnico. Conserva más impulso con un derrape preparado y limpio; menor velocidad punta.'},
-  balanced:{name:'BALANCE',description:'Adherencia, derrape y aceleración equilibrados para enlazar todo tipo de curvas.'},
-  power:{name:'GRIP',description:'Potencia y adherencia al volante. Gira con estabilidad, frena antes del vértice y acelera fuerte al salir.'}
+  agile:{name:'SKILLER',description:'Ataca la entrada de la curva y haz rotar el auto con un derrape controlado. Una entrada precisa te ayuda a conservar el impulso en curvas enlazadas.'},
+  balanced:{name:'BALANCE',description:'Combina agarre, derrape y aceleración. Puedes seguir una trazada limpia o dejar deslizar el auto lo justo para enlazar la siguiente curva.'},
+  power:{name:'GRIP',description:'Controla la potencia con una trazada firme. Frena antes de girar, mantén el agarre en el vértice y aprovecha el empuje al enderezar el auto.'}
 };
 export const CARS = [
   { id:'ae86',price:750,name:'SPRINTER TRUENO',code:'AE86',brand:'TOYOTA',year:'1983',drive:'FR',power:'130',weight:'940',color:'#e5e5dc',accel:13.8,max:62,grip:1.16,profile:'agile',label:'El maestro de las curvas' },

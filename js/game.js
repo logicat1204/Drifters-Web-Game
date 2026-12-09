@@ -26,8 +26,13 @@ import {RacePresentation,PHYSICS_STEP,presentationPose} from './presentation.mjs
 const $ = id => document.getElementById(id);
 let stored={};try{stored=JSON.parse(localStorage.getItem('touge-settings')||'{}');}catch{}
 const compactDevice=matchMedia('(pointer: coarse)').matches||navigator.deviceMemory<=4;
-const settings={car:0,track:0,arcadeStage:0,camera:'0',transmission:'auto',daytime:'night',weather:'dry',quality:compactDevice?'1':'1.4',autoQuality:true,performanceDisplay:'compact',musicVolume:50,engineVolume:55,tireVolume:60,weatherVolume:35,shake:true,cabinMotion:65,cabinFov:65,cabinHands:true,stableHorizon:true,song:'synth',...stored};
-if(!['off','compact','detailed'].includes(settings.performanceDisplay))settings.performanceDisplay='compact';
+const settings={
+  car:0,track:0,arcadeStage:0,camera:'0',transmission:'auto',daytime:'night',weather:'dry',
+  quality:compactDevice?'1':'1.4',autoQuality:true,performanceDisplay:'off',
+  musicVolume:40,engineVolume:20,tireVolume:20,weatherVolume:35,
+  shake:true,cabinMotion:65,cabinFov:65,cabinHands:true,stableHorizon:true,song:'synth',...stored
+};
+if(!['off','compact','detailed'].includes(settings.performanceDisplay))settings.performanceDisplay='off';
 settings.autoQuality=settings.autoQuality!==false;
 settings.detailedScenery=settings.detailedScenery===true;
 settings.cabinMotion=clamp(Number(settings.cabinMotion)||0,0,100);settings.cabinFov=clamp(Number(settings.cabinFov)||65,55,80);settings.cabinHands=settings.cabinHands!==false;settings.stableHorizon=settings.stableHorizon!==false;
@@ -168,7 +173,7 @@ class SoundSystem {
 const sound=new SoundSystem();
 const menuMusic=new MenuMusic(settings,save,toast);
 menuMusic.volume(clamp(settings.musicVolume/100,0,1),sound.muted);
-const menuScreens=new Set(['menu','play','home','campaign','garage','workshop','shop','collection','online','settings']);
+const menuScreens=new Set(['menu','play','home','campaign','garage','workshop','shop','collection','online','settings','starter']);
 function syncMenuMusic(){
   const browsing=menuScreens.has(screen);
   const available=browsing&&modal!=='music'&&!progression?.comicOpen;
@@ -695,6 +700,18 @@ net=new OnlineClient({
 $('online-car').value=CARS[settings.car].id;$('online-track').value=track.id;$('online-night').value=settings.daytime;$('online-wet').value=settings.weather;
 let invitation=new URL(location.href).searchParams.get('room');
 account=new AccountClient({
+  onStarterScene:(active,car)=>{
+    if(active){
+      if(screen!=='starter'){
+        $('starter-stage').prepend(renderer.canvas);
+        showScreen('starter');
+      }
+      renderer.selectStarter(car);
+    }else{
+      document.body.prepend(renderer.canvas);
+      if(screen==='starter')showScreen('menu');
+    }
+  },
   onWelcome:user=>{
     const dialog=$('welcome-dialog');
     dialog.returnValue='';

@@ -15,7 +15,7 @@ import {campaignChest,campaignEvent,campaignFocusUnlocks,canViewStory,chestAvail
 import {FOCUS_TYPES} from '../js/focus.mjs';
 import {emailAddress,duplicateEmail,emailAlreadyLinked,invalidCredentials} from './account-email.mjs';
 import {assertShopEra,shopCars} from './shop-cars.mjs';
-import {cardChest,cardReceipt,openCardChest} from './collectibles.mjs';
+import {cardChest,cardReceipt,cardSalePrice,checkCardSale,openCardChest} from './collectibles.mjs';
 import {compressEvidence,seasonAt,settledBefore,seasonBounds,seasonAward,standings} from './ranked.mjs';
 const scrypt=promisify(scryptCallback),root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 export const hashToken=value=>createHash('sha256').update(value).digest('hex');
@@ -295,6 +295,29 @@ export class Store {
       if(!result.changes)throw Error('Esta carta todavía no está en tu colección.');
     }
     return this.cardInventory(id);
+  }
+  sellCard(id,card,key,catalog){
+    const receipt='card-sale:'+id+':'+cardReceipt(key),reason='card-sale:'+card;
+    this.db.exec('BEGIN IMMEDIATE');
+    try{
+      const prior=this.db.prepare('SELECT reason,delta FROM economy_ledger WHERE id=?').get(receipt);
+      const coins=prior?checkCardSale(prior,reason):cardSalePrice(catalog,card);
+      if(!prior){
+        const owned=this.db.prepare('SELECT quantity FROM owned_cards WHERE user_id=? AND card_id=?').get(id,card);
+        if(!owned)throw Object.assign(Error('Ya no tienes unidades de esta carta.'),{status:409});
+        if(owned.quantity>1){
+          this.db.prepare('UPDATE owned_cards SET quantity=quantity-1 WHERE user_id=? AND card_id=?').run(id,card);
+        }else{
+          this.db.prepare('DELETE FROM owned_cards WHERE user_id=? AND card_id=?').run(id,card);
+          this.db.prepare('DELETE FROM favorite_cards WHERE user_id=? AND card_id=?').run(id,card);
+        }
+        this.db.prepare('UPDATE wallets SET balance=balance+? WHERE user_id=?').run(coins,id);
+        this.db.prepare('INSERT INTO economy_ledger VALUES(?,?,?,?,?,?)').run(receipt,id,coins,reason,null,this.now());
+      }
+      const result={user:this.user(id),...this.cardInventory(id),coins};
+      this.db.exec('COMMIT');
+      return result;
+    }catch(error){this.db.exec('ROLLBACK');throw error;}
   }
   buyCardChest(id,key,catalog){
     const receipt=cardReceipt(key);

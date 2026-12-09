@@ -3,7 +3,7 @@ import {createTerrainField} from './terrain-field.mjs';
 import {PART2_MODELS} from './scenery-part2.mjs';
 import {packScene,boundsDistance} from './scene-batches.mjs';
 import {applyBuild,appearanceKey} from './tuning.mjs';
-import { ALL_CARS as CARS, sample, worldAt, mix, clamp } from './sim.mjs';
+import { ALL_CARS as CARS, STARTER_CARS, sample, worldAt, mix, clamp } from './sim.mjs';
 import { createRoadIndex } from './scenery.mjs';
 import {FOCUS_TYPES} from './focus.mjs';
 import {chunkVisible,viewPlanes,mirrorLayout,SCENERY_DISTANCES,fadeBetween} from './render-performance.mjs';
@@ -540,6 +540,7 @@ export class Renderer {
   }
   renderMenu(mode,w,h){
     const gl=this.gl,u=this.uniforms,mobile=w/h<.85,garage=mode==='garage',workshop=mode==='workshop',exhibition=mode==='menu';
+    const starter=mode==='starter';
     const dealership=mode==='shop'&&this.shopSection==='dealer',collection=mode==='collection',showroom=dealership||collection,indoors=garage||workshop||showroom;
     if(exhibition&&!this.menuModel){this.menuModel=new MenuModel(gl);this.menuModel.load().then(()=>{this.boundBuffer=null;});}
     let garageModels;
@@ -560,10 +561,12 @@ export class Renderer {
     }
     const drift=this.reducedMotion?.matches?0:Math.sin(this.time*.08)*.24;
     const zoom=collection?this.collectionZoom||1:1;
-    const eye=garageModels?(mobile?[3.7,2.8,8.1]:[6.4+drift,2.8,7.5-drift]):showroom?(mobile?[10.8,3.3,14]:[7.5,2.6,9.4]).map(value=>value/zoom):mobile?(workshop?[8.5,3.4,12.3]:exhibition?[8.5,3.5,15]:[9.5,3.8,13.8]):exhibition?[8.5+drift,2.9,11.7-drift]:[8.4+drift,2.65,10.8-drift];
-    const target=garageModels?[0,1.15,0]:showroom?[0,.65,0]:mobile?(workshop?[0,.4,.3]:exhibition?[.4,1.6,1]:[-.2,1.8,.3]):exhibition?[-2,.85,1.35]:[workshop?2.5:garage?0:-3.1,.95,1.35];
+    const eye=starter?[0,3.45,12.4]:garageModels?(mobile?[3.7,2.8,8.1]:[6.4+drift,2.8,7.5-drift]):showroom?(mobile?[10.8,3.3,14]:[7.5,2.6,9.4]).map(value=>value/zoom):mobile?(workshop?[8.5,3.4,12.3]:exhibition?[8.5,3.5,15]:[9.5,3.8,13.8]):exhibition?[8.5+drift,2.9,11.7-drift]:[8.4+drift,2.65,10.8-drift];
+    const target=starter?[0,.65,0]:garageModels?[0,1.15,0]:showroom?[0,.65,0]:mobile?(workshop?[0,.4,.3]:exhibition?[.4,1.6,1]:[-.2,1.8,.3]):exhibition?[-2,.85,1.35]:[workshop?2.5:garage?0:-3.1,.95,1.35];
     this.eye=eye;this.target=target;
-    const view=lookAt(eye,target),projection=perspective((garageModels?(mobile?64:47):(mobile?49:38))*Math.PI/180,w/h,.15,4000);
+    // Keep all three parking spaces in frame at the same horizontal angle on any screen.
+    const fov=starter?2*Math.atan(Math.tan(31*Math.PI/180)*h/w):(garageModels?(mobile?64:47):(mobile?49:38))*Math.PI/180;
+    const view=lookAt(eye,target),projection=perspective(fov,w/h,.15,4000);
     gl.uniformMatrix4fv(u.uView,false,view);gl.uniformMatrix4fv(u.uProjection,false,projection);
     gl.uniform1f(u.uWet,0);gl.uniform3fv(u.uFog,[.39,.48,.58]);gl.uniform3fv(u.uEye,eye);gl.uniform1f(u.uDay,.9);gl.uniform1f(u.uTunnel,0);gl.uniform4fv(u['uStreetLights[0]'],new Float32Array(12));gl.uniform1f(u.uFogStart,240);gl.uniform1f(u.uFogEnd,1800);gl.uniform1f(u.uFogFromCar,0);
     gl.uniform3fv(u.uCar,[0,0,0]);gl.uniform2fv(u.uForward,[0,1]);gl.uniform1f(u.uHeadlights,1);gl.uniform1f(u.uRivalLights,0);
@@ -591,6 +594,14 @@ export class Renderer {
     }
     gl.disable(gl.DEPTH_TEST);gl.depthMask(false);gl.uniform1f(u.uBackdrop,2);this.draw(this.menuSky);this.draw(this.moon,transform(-900,180,-1000,.73,1.65),.025);this.draw(this.moon,transform(-900,180,-1000,.73,1.25),.055);this.draw(this.moon,transform(-900,180,-1000,.73,.85));gl.uniform1f(u.uBackdrop,0);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);
     this.draw(this.menuHills);this.draw(this.menuGround);
+    if(starter){
+      for(const [index,car] of STARTER_CARS.entries()){
+        const x=(index-1)*3.9,angle=.37;
+        this.draw(this.shadow,transform(x,0,0,angle),.42);
+        this.drawCar(car.id,transform(x,.035,0,angle),{headlights:car.id===this.starterSelection});
+      }
+      return;
+    }
     if(exhibition){for(const [size,alpha]of [[1.1,.06],[.97,.1],[.84,.14]])this.draw(this.shadow,transform(0,0,0,0,size),alpha);}else this.draw(this.shadow,transform(0,0,0),.4);
     if(exhibition&&this.menuModel.status==='ready'){const stats=this.menuModel.draw(view,projection,eye);this.stats.drawCalls+=stats.drawCalls;this.stats.vertices+=stats.vertices;this.showcaseActive=true;gl.useProgram(this.program);this.boundBuffer=null;gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,this.atlas);gl.activeTexture(gl.TEXTURE0);}
     else if(exhibition){this.menuFallback??=meshCar(gl,CARS[0].color,CARS[0].id);this.boundBuffer=null;this.draw(this.menuFallback,transform(0,.035,0));}
@@ -632,7 +643,12 @@ export class Renderer {
     this.boundBuffer=null;
     return g.upload(this.gl);
   }
-  setCar(car) {this.car=car;this.meshLooks??={};const key=car.id,look=appearanceKey(car);if(!this.cars[key]||this.meshLooks[key]!==look){if(this.cars[key])this.gl.deleteBuffer?.(this.cars[key].buffer);this.cars[key]=meshCar(this.gl,car.color,car.id,car.build);this.meshLooks[key]=look;}}
+  setCar(car){this.car=car;this.prepareCar(car);}
+  prepareCar(car) {this.meshLooks??={};const key=car.id,look=appearanceKey(car);if(!this.cars[key]||this.meshLooks[key]!==look){if(this.cars[key])this.gl.deleteBuffer?.(this.cars[key].buffer);this.cars[key]=meshCar(this.gl,car.color,car.id,car.build);this.meshLooks[key]=look;}}
+  selectStarter(id){
+    if(!id)for(const car of STARTER_CARS)this.prepareCar(car);
+    this.starterSelection=id;
+  }
   drawCar(key,model,pose={},alpha=1){const mesh=this.cars[key];if(!mesh)return;const assets=this.vehicleModels;if(assets&&ORIGINAL_CARS.has(mesh.vehicle.id)){const status=assets.statusFor(mesh.vehicle.id);if(status==='idle')assets.load(mesh.vehicle.id).then(()=>{this.boundBuffer=null;});if(status==='ready'){assets.draw(this,key,mesh.vehicle,model,pose,alpha);return;}}this.draw(mesh,model,alpha);}
   setNetworkPlayers(players){
     this.meshLooks??={};const keep=new Set();for(const p of players){const base=CARS.find(c=>c.id===p.car);if(!base)continue;const car=applyBuild(base,p.build),key='network-'+(p.id||car.id),look=appearanceKey(car);keep.add(key);

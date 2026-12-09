@@ -99,8 +99,8 @@ export class Accounts {
         const user=p==='/api/register'?await this.store.register(data.username,data.password,emailAddress(data.email)):await this.store.login(data.email??data.username,data.password);
         const session=await this.store.createSession(user.id);this.cookie(req,res,session.token);json(res,200,{user,csrf:session.csrf});return true;
       }
-      const routes=['/api/logout','/api/profile','/api/profile/email','/api/profile/photo','/api/records','/api/records/me','/api/rankings','/api/rooms','/api/runs/start','/api/runs/finish','/api/campaign','/api/campaign/story','/api/campaign/chest','/api/shop','/api/shop/buy','/api/garage','/api/garage/upgrade','/api/garage/buy','/api/garage/customize','/api/collectibles','/api/collectibles/favorite','/api/shop/card-chest','/api/ranked'];if(!routes.includes(p))return false;
-      const s=await this.require(req,['/api/rooms','/api/runs/start','/api/runs/finish','/api/collectibles/favorite','/api/shop/card-chest','/api/ranked'].includes(p));
+      const routes=['/api/logout','/api/profile','/api/profile/email','/api/profile/photo','/api/records','/api/records/me','/api/rankings','/api/rooms','/api/runs/start','/api/runs/finish','/api/campaign','/api/campaign/story','/api/campaign/chest','/api/shop','/api/shop/buy','/api/garage','/api/garage/upgrade','/api/garage/buy','/api/garage/customize','/api/collectibles','/api/collectibles/favorite','/api/collectibles/sell','/api/shop/card-chest','/api/ranked'];if(!routes.includes(p))return false;
+      const s=await this.require(req,['/api/rooms','/api/runs/start','/api/runs/finish','/api/collectibles/favorite','/api/collectibles/sell','/api/shop/card-chest','/api/ranked'].includes(p));
       if(!['GET','HEAD'].includes(req.method)&&(!sameOrigin(req)||!safeEqual(req.headers['x-csrf-token'],s.csrf)))throw fail('La sesión cambió. Actualiza la página e intenta de nuevo.',403);
       if(p==='/api/ranked'&&req.method==='POST'){
         this.throttle(req,'ranked-status',90,60000);
@@ -168,6 +168,12 @@ export class Accounts {
         const {id}=await jsonBody(req);
         if(id!==null&&!(await cardCatalog()).some(card=>card.id===id))throw fail('Esa carta ya no está disponible.');
         json(res,200,await this.store.setFavoriteCard(s.user.id,id));return true;
+      }
+      if(p==='/api/collectibles/sell'&&req.method==='POST'){
+        this.throttle(req,'card-sale',60,60000);
+        const {id,receipt}=await jsonBody(req);
+        if(typeof id!=='string'||!/^\d{3,8}$/.test(id))throw fail('Carta inválida.');
+        json(res,200,await this.store.sellCard(s.user.id,id,receipt,await cardCatalog()));return true;
       }
       if(p==='/api/shop/card-chest'&&req.method==='POST'){
         this.throttle(req,'card-chest',30,60000);

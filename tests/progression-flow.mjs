@@ -21,6 +21,15 @@ try{
  const registered=await context.request.post(base+'/api/register',{data:{username:'StoryPilot24',email:'storypilot24@example.test',password:'StoryPassword24'}}),session=await registered.json();assert.equal(registered.status(),200);
  await context.request.patch(base+'/api/profile',{headers:{'X-CSRF-Token':session.csrf},data:{displayName:'Mountain Story',complete:true}});
  await page.goto(base);await wait('title');await page.keyboard.press('Enter');await wait('menu');
+ const focusButton=page.locator('#profile-focus-open');
+ await focusButton.click();
+ assert.equal(await focusButton.getAttribute('data-locked'),'true');
+ assert.match(await focusButton.textContent(),/Balance.*Bloqueado/);
+ const balanceOption=page.getByRole('button',{name:'Balance',exact:true});
+ assert.equal(await balanceOption.isDisabled(),true);
+ assert.equal(await balanceOption.getAttribute('aria-pressed'),'false');
+ assert.match(await page.locator('#profile-focus-options').textContent(),/Abre el cofre de Akina/);
+ await page.locator('#profile-focus-close').click();
  await openPlayMode(page,'campaign');await wait('campaign');await page.locator('[data-stage=kenji]').waitFor();assert.equal(await page.locator('#campaign-start').isEnabled(),true);await page.waitForTimeout(400);await shot('campania-01-akina');
  await page.locator('[data-stage=takumi-initial]').click();assert.equal(await page.locator('#campaign-start').isEnabled(),false);await page.locator('[data-stage=kenji]').click();await page.locator('#campaign-start').click();await page.locator('#comic-overlay').waitFor({state:'visible'});await page.locator('#comic-image').evaluate(img=>img.decode());assert.equal((await page.evaluate(()=>window.touge.state)).race,null);assert.equal((await page.evaluate(()=>window.touge.state)).screen,'campaign');await shot('campania-02-comic');
  await page.locator('#comic-next').click();await wait('race');await page.waitForTimeout(250);assert.equal(await page.locator('#rival-name').textContent(),'Kenji');assert.equal((await page.evaluate(()=>window.touge.state)).race.focus.enabled,false);await page.locator('[data-action=pause]').click();await page.locator('#pause-panel [data-action=quit]').click();await wait('menu');
