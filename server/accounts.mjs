@@ -1,9 +1,10 @@
-import {AVATAR_3D_BASES,AVATAR_3D_ITEMS,avatar3DOptions,defaultAvatar3D} from '../js/avatar-3d.mjs';
 import {UPGRADES,VEHICLE_PARTS,PAINTS} from '../js/tuning.mjs';
 import {timingSafeEqual} from 'node:crypto';
 import {gunzipSync} from 'node:zlib';
-import {AVATAR_VERSION,avatarOptions,defaultAvatar,animeAvatar,COSMETICS,installCosmetics,validateAvatar} from '../js/avatar.mjs';
+import {AVATAR_VERSION,installCosmetics,validateAvatar} from '../js/avatar.mjs';
 import {avatarSvg} from './store.mjs';
+import {defaultStudioAvatar,studioOptions} from '../js/studio-avatar.mjs';
+import {STUDIO_SHOP} from '../js/studio-shop.mjs';
 import {emailAddress} from './account-email.mjs';
 import {licenseBackgrounds} from './license-backgrounds.mjs';
 import {Runs} from './runs.mjs';
@@ -20,6 +21,7 @@ import {FOCUS_TYPES} from '../js/focus.mjs';
 import {mfGhostDealerOpen,shopCars} from './shop-cars.mjs';
 import {cardCatalog,cardChest} from './collectibles.mjs';
 import {checkCloudSave,MAX_SAVE_BODY} from './cloud-save.mjs';
+import {readLocalLoadout} from './online-loadout.mjs';
 const campaignMedia=JSON.parse(readFileSync(new URL('../assets/campaign-media.json',import.meta.url),'utf8'));
 const campaignMap=JSON.parse(readFileSync(new URL('../assets/campaign-map/map.json',import.meta.url),'utf8'));
 const assetUrl=relative=>'/'+relative.split('/').map(encodeURIComponent).join('/');
@@ -72,28 +74,44 @@ export class Accounts {
   cookie(req,res,token,remember=true){res.setHeader('Set-Cookie',`touge_session=${token||''}; Path=/; HttpOnly; SameSite=Lax${!token?'; Max-Age=0':remember?'; Max-Age=2592000':''}${secureSession(req)?'; Secure':''}`);}
   async handle(req,res,url,online){
     const p=url.pathname;if(!p.startsWith('/api/'))return false;
+    const locale=req.headers['x-touge-language']==='en'?'en':'es';
     try{
+      if(this.desktop?.offlineEdition&&['/api/login','/api/register','/api/profile/email','/api/cloud-save'].includes(p))throw fail('Próximamente…',404);
       if(p==='/api/health'){json(res,200,{ok:true});return true;}
+      if(this.desktop&&(['/api/rooms','/api/ranked','/api/online'].includes(p)))return await this.desktop.proxyOnline(this,req,res,p);
       if(p==='/api/menu-songs'&&req.method==='GET'){json(res,200,{songs:await this.media.menuSongs()});return true;}
-      if(p==='/api/license-backgrounds'&&req.method==='GET'){json(res,200,{backgrounds:await licenseBackgrounds()});return true;}
-      if(p==='/api/avatar3d/catalog'&&req.method==='GET'){await this.refreshCosmetics();json(res,200,{bases:AVATAR_3D_BASES,items:AVATAR_3D_ITEMS,options:{male:avatar3DOptions('male'),female:avatar3DOptions('female')},defaults:{male:defaultAvatar3D('male'),female:defaultAvatar3D('female')}});return true;}
-      if(p==='/api/avatar/catalog'&&req.method==='GET'){await this.refreshCosmetics();json(res,200,{version:AVATAR_VERSION,options:{male:avatarOptions('male'),female:avatarOptions('female')},defaults:{male:defaultAvatar('male'),female:defaultAvatar('female')},animeOptions:{male:avatarOptions('male','anime-v4'),female:avatarOptions('female','anime-v4')},animeDefaults:{male:animeAvatar({base:'male'}),female:animeAvatar({base:'female'})},items:COSMETICS});return true;}
+      if(p==='/api/license-backgrounds'&&req.method==='GET'){json(res,200,{backgrounds:await licenseBackgrounds(locale)});return true;}
+      if(p==='/api/avatar3d/catalog'&&req.method==='GET')throw fail('Catálogo de avatares retirado.',404);
+      if(p==='/api/avatar/catalog'&&req.method==='GET'){
+        const bases=['male','female'];
+        const options=Object.fromEntries(bases.map(base=>[base,studioOptions(base,locale)]));
+        const defaults=Object.fromEntries(bases.map(base=>[base,defaultStudioAvatar(base)]));
+        json(res,200,{version:AVATAR_VERSION,options,defaults,items:STUDIO_SHOP});return true;
+      }
       if(p==='/api/avatar/preview'&&req.method==='GET'){
-        const a={...defaultAvatar(url.searchParams.get('base')||'male'),...Object.fromEntries(url.searchParams),version:AVATAR_VERSION},svg=avatarSvg(validateAvatar(a),url.searchParams.get('transparent')==='1');res.writeHead(200,{'Content-Type':'image/svg+xml','Cache-Control':'private, max-age=60','Content-Security-Policy':"default-src 'none'; img-src data:; style-src 'unsafe-inline'"});res.end(svg);return true;
+        const defaults=defaultStudioAvatar(url.searchParams.get('base')||'male');
+        if(url.searchParams.has('rig')&&url.searchParams.get('rig')!==defaults.rig)throw fail('Formato de avatar inválido.');
+        const a={...defaults,...Object.fromEntries(url.searchParams),version:AVATAR_VERSION},svg=avatarSvg(validateAvatar(a),url.searchParams.get('transparent')==='1');res.writeHead(200,{'Content-Type':'image/svg+xml','Cache-Control':'private, max-age=60','Content-Security-Policy':"default-src 'none'; img-src data:; style-src 'unsafe-inline'"});res.end(svg);return true;
       }
       const portrait=/^\/api\/users\/([a-f\d-]{36})\/portrait$/.exec(p);
-      if(portrait&&['GET','HEAD'].includes(req.method)){const image=await this.store.portrait(portrait[1],url.searchParams.get('transparent')==='1');if(!image)throw fail('Piloto inexistente.',404);res.writeHead(200,{'Content-Type':image.mime,'Content-Length':image.bytes.length,'Cache-Control':'private, max-age=60','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; img-src data:; style-src 'unsafe-inline'"});res.end(req.method==='HEAD'?undefined:image.bytes);return true;}
+      if(portrait&&['GET','HEAD'].includes(req.method)){const image=await this.store.portrait(portrait[1],url.searchParams.get('transparent')==='1');if(!image&&this.desktop)return await this.desktop.proxyPortrait(req,res,url);if(!image)throw fail('Piloto inexistente.',404);res.writeHead(200,{'Content-Type':image.mime,'Content-Length':image.bytes.length,'Cache-Control':'private, max-age=60','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; img-src data:; style-src 'unsafe-inline'"});res.end(req.method==='HEAD'?undefined:image.bytes);return true;}
       const publicLicense=/^\/api\/users\/([a-f\d-]{36})\/license$/.exec(p);
       if(publicLicense&&req.method==='GET'){
         this.throttle(req,'public-license',90,60000);
         const id=publicLicense[1],pilot=await this.store.user(id);
+        if(!pilot&&this.desktop)return await this.desktop.proxyOnline(this,req,res,p);
         if(!pilot?.onboarded)throw fail('Piloto inexistente.',404);
-        const [{favorite},{records},cards]=await Promise.all([this.store.cardInventory(id),this.store.personal(id),cardCatalog()]);
+        const [{favorite},{records},cards]=await Promise.all([this.store.cardInventory(id),this.store.personal(id),cardCatalog(locale)]);
         json(res,200,{displayName:pilot.displayName,records,favorite:cards.find(card=>card.id===favorite)??null});return true;
       }
       if(p==='/api/username'&&req.method==='GET'){this.throttle(req,'available',90,60000);json(res,200,{available:await this.store.available(url.searchParams.get('name'))});return true;}
-      if(p==='/api/session'&&req.method==='GET'){const s=await this.session(req);json(res,200,{user:s?.user||null,csrf:s?.csrf||null,...(this.desktop?{desktop:true}:null)});return true;}
+      if(p==='/api/session'&&req.method==='GET'){const s=await this.session(req);json(res,200,{user:s?.user||null,csrf:s?.csrf||null,...(this.desktop?{desktop:true,offlineEdition:this.desktop.offlineEdition}:null)});return true;}
       if(this.desktop&&p.startsWith('/api/desktop/'))return await this.desktop.handle(this,req,res,p);
+      if(!this.desktop&&p==='/api/online/progress'&&req.method==='GET'){
+        const session=await this.require(req);
+        if(!session.user.hasEmail)throw fail('Inicia sesión con correo para acceder al progreso online.',403);
+        json(res,200,await this.store.onlineProgress(session.user.id));return true;
+      }
       if(p==='/api/cloud-save'&&['GET','PUT'].includes(req.method)){
         const session=await this.require(req);
         if(!session.user.hasEmail)throw fail('Vincula un correo a tu cuenta online para guardar en la nube.',403);
@@ -110,7 +128,12 @@ export class Accounts {
         const session=await this.store.createSession(user.id);this.cookie(req,res,session.token,data.remember!==false);json(res,200,{user,csrf:session.csrf});return true;
       }
       const routes=['/api/logout','/api/profile','/api/profile/email','/api/profile/photo','/api/records','/api/records/me','/api/rankings','/api/rooms','/api/runs/start','/api/runs/finish','/api/campaign','/api/campaign/story','/api/campaign/chest','/api/shop','/api/shop/buy','/api/garage','/api/garage/upgrade','/api/garage/buy','/api/garage/customize','/api/collectibles','/api/collectibles/favorite','/api/collectibles/sell','/api/shop/card-chest','/api/ranked'];if(!routes.includes(p))return false;
-      const s=await this.require(req,['/api/rooms','/api/runs/start','/api/runs/finish','/api/collectibles/favorite','/api/collectibles/sell','/api/shop/card-chest','/api/ranked'].includes(p));
+      const localLoadout=['/api/rooms','/api/ranked'].includes(p)&&req.headers['x-touge-loadout'];
+      const s=await this.require(req,!localLoadout&&['/api/rooms','/api/runs/start','/api/runs/finish','/api/collectibles/favorite','/api/collectibles/sell','/api/shop/card-chest','/api/ranked'].includes(p));
+      if(localLoadout){
+        if(!s.user.hasEmail)throw fail('Inicia sesión con correo para jugar online.',403);
+        readLocalLoadout(localLoadout);
+      }
       if(!['GET','HEAD'].includes(req.method)&&(!sameOrigin(req)||!safeEqual(req.headers['x-csrf-token'],s.csrf)))throw fail('La sesión cambió. Actualiza la página e intenta de nuevo.',403);
       if(p==='/api/ranked'&&req.method==='POST'){
         this.throttle(req,'ranked-status',90,60000);
@@ -141,7 +164,7 @@ export class Accounts {
           const alternate=season.id==='dry'?undefined:season.id;
           const chapters=await Promise.all(CAMPAIGN_CHAPTERS.map(async chapter=>({
             ...chapter,season:alternate,storyKey:'map:'+seasonStageId(chapter.id,season.id),map:campaignMap[chapter.id],
-            media:{...await this.media.chapterMedia({...chapter,season:alternate}),
+            media:{...await this.media.chapterMedia({...chapter,season:alternate},locale),
               portrait:chapter.referenceCover?assetUrl(chapter.referenceCover):campaignMedia.stages[CAMPAIGN_STAGES.find(s=>s.chapter===chapter.id).id].portrait}
           })));
           const stages=await Promise.all(campaignEvents(season.id).map(async stage=>{
@@ -150,7 +173,7 @@ export class Accounts {
               assetUrl(COURSE_REFERENCE_ROOT+'/'+track.folder+'/'+stage.portrait):null;
             const related={'kai-nagao':'kai-campaign','keisuke-enna':'keisuke-project'}[base];
             const legacy=campaignMedia.stages[base]||{portrait:supplied||campaignMedia.stages[related]?.portrait||chapter.media.portrait};
-            const media=await this.media.stageMedia({...stage,season:alternate},legacy);
+            const media=await this.media.stageMedia({...stage,season:alternate},legacy,locale);
             const customPortrait=media.portraits[base]||Object.values(media.portraits)[0];
             media.portrait=customPortrait||media.portrait;
             media.driverPortrait=customPortrait||supplied||campaignMedia.stages[base]?.portrait||campaignMedia.stages[related]?.portrait||null;
@@ -161,17 +184,27 @@ export class Accounts {
           }));
           const stories=await Promise.all(CAMPAIGN_WORLDS.map(async world=>[world.id,await this.media.chapterMedia({
             ...world,world:true,season:alternate,fallback:worldStory(world.id,season.id)
-          })]));
+          },locale)]));
           return {...season,chapters,stages,worldStories:Object.fromEntries(stories)};
         }));
-        json(res,200,{...seasons[0],seasons,chests:CAMPAIGN_CHESTS,worldMedia:await this.media.worldCovers(CAMPAIGN_WORLDS),focusTypes:FOCUS_TYPES,user:s.user});return true;
+        json(res,200,{...seasons[0],seasons,chests:CAMPAIGN_CHESTS,worldMedia:await this.media.worldCovers(CAMPAIGN_WORLDS,locale),focusTypes:FOCUS_TYPES,user:s.user});return true;
       }
       if(p==='/api/campaign/story'&&req.method==='POST'){const data=await jsonBody(req);json(res,200,{user:await this.store.markChapterStory(s.user.id,data.chapter,data.phase)});return true;}
       if(p==='/api/campaign/chest'&&req.method==='POST'){const data=await jsonBody(req);json(res,200,await this.store.claimCampaignChest(s.user.id,data.id));return true;}
-      if(p==='/api/shop'&&req.method==='GET'){await this.refreshCosmetics();const songs=(await this.media.shopSongs()).map(({absolute,url,...song})=>({...song,url:s.user.music.includes(song.id)?url:null}));json(res,200,{cars:shopCars,mfGhostOpen:mfGhostDealerOpen(s.user.campaign.map(row=>row.id)),cosmetics:COSMETICS.filter(c=>!c.starter),songs,user:s.user,goldenKeys:await this.store.goldenKeys(s.user.id)});return true;}
-      if(p==='/api/shop/buy'&&req.method==='POST'){this.throttle(req,'buy',60,60000);await this.refreshCosmetics();const data=await jsonBody(req);json(res,200,data.kind==='music'?await this.store.buyMusic(s.user.id,(await this.media.shopSongs()).find(song=>song.id===data.id)):await this.store.buy(s.user.id,data.kind,data.id));return true;}
+      if(p==='/api/shop'&&req.method==='GET'){
+        const songs=(await this.media.shopSongs()).map(({absolute,url,...song})=>({...song,url:s.user.music.includes(song.id)?url:null}));
+        const cosmetics=STUDIO_SHOP.filter(item=>item.bases.includes(s.user.avatar.base))
+          .map(item=>({...item,name:locale==='en'?item.nameEn:item.name}));
+        json(res,200,{cars:shopCars,mfGhostOpen:mfGhostDealerOpen(s.user.campaign.map(row=>row.id)),cosmetics,songs,user:s.user,goldenKeys:await this.store.goldenKeys(s.user.id)});return true;
+      }
+      if(p==='/api/shop/buy'&&req.method==='POST'){
+        this.throttle(req,'buy',60,60000);
+        const data=await jsonBody(req);
+        if(data.kind==='cosmetic'&&!STUDIO_SHOP.some(item=>item.id===data.id))throw fail('Artículo de tienda inválido.');
+        json(res,200,data.kind==='music'?await this.store.buyMusic(s.user.id,(await this.media.shopSongs()).find(song=>song.id===data.id)):await this.store.buy(s.user.id,data.kind,data.id));return true;
+      }
       if(p==='/api/collectibles'&&req.method==='GET'){
-        const [catalog,inventory]=await Promise.all([cardCatalog(),this.store.cardInventory(s.user.id)]);
+        const [catalog,inventory]=await Promise.all([cardCatalog(locale),this.store.cardInventory(s.user.id)]);
         json(res,200,{catalog,...inventory,chest:cardChest});return true;
       }
       if(p==='/api/collectibles/favorite'&&req.method==='PATCH'){
@@ -187,7 +220,7 @@ export class Accounts {
       }
       if(p==='/api/shop/card-chest'&&req.method==='POST'){
         this.throttle(req,'card-chest',30,60000);
-        const {receipt}=await jsonBody(req),catalog=await cardCatalog();
+        const {receipt}=await jsonBody(req),catalog=await cardCatalog(locale);
         const result=await this.store.buyCardChest(s.user.id,receipt,catalog);
         json(res,200,{user:result.user,cards:result.cards.map(id=>catalog.find(card=>card.id===id)).filter(Boolean)});return true;
       }

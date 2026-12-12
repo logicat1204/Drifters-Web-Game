@@ -32,30 +32,15 @@ La reproducción valida resultados físicamente posibles; no es una protección 
 
 La API de listado solo devuelve salas públicas abiertas y con menos de cuatro jugadores. No muestra privadas, carreras iniciadas ni salas llenas. Entrar valida de nuevo cupo y estado, aunque el listado mostrado haya quedado desactualizado. Los enlaces conservan el formato `/?room=CODIGO`.
 
-El nombre, retrato y coche se toman del perfil autenticado del servidor; no se aceptan identidades ni coches falsificados en el mensaje de entrada. Un mismo piloto no puede ocupar varias salas o varios puestos a la vez. El coche queda fijado al salir; antes de marcar listo puede cambiarse desde Garaje, que guarda la preferencia y actualiza la sala. Solo el anfitrión configura, inicia y abre revancha. Las salas siguen viviendo en memoria y se cierran al reiniciar el servidor.
+Una cuenta autenticada ocupa un solo puesto en las salas. En las salas casuales, el portable usa el nombre, el coche y la preparación de SQLite. Ranked usa la preparación verificada en el servidor si la cuenta ya tiene licencia online. Si la cuenta solo tiene licencia local, Ranked usa su coche inicial de serie. El coche queda fijado al salir. Antes de marcar listo, cambiarlo en Garaje guarda la preferencia y actualiza la sala. Solo el anfitrión configura, inicia y abre revancha. Las salas se cierran al reiniciar el servidor.
 
-## Render
+## Servidor online
 
-SQLite funciona en un servicio Node de Render de **una instancia**, con un disco persistente. El sistema de archivos normal de Render es efímero: una base guardada fuera del disco se pierde al reiniciar o desplegar. Los discos persistentes corresponden a servicios de pago; el plan gratuito sin disco no conserva esta base. Para un despliegue gratuito sin disco o varias instancias, migrar la capa `Store` a una base externa, por ejemplo Postgres.
+Ejecuta una instancia Node persistente con `npm ci --omit=dev --ignore-scripts` y `npm start`. Configura `NODE_ENV=production`, `PORT` y `PUBLIC_URL` con el origen HTTPS público. Si terminas TLS en un proxy, reenvía HTTP y las conexiones WebSocket de `/online` a la misma instancia. La ruta de salud es `/api/health`.
 
-Se incluye `render.yaml` como Blueprint de referencia:
+Conecta el servidor a Atlas con `DB_BACKEND=mongodb` y su propia credencial. Usa la misma base de Atlas del despliegue anterior para conservar las cuentas y sus respaldos. El portable conserva SQLite para el perfil del jugador y se conecta al dominio público para las salas y el respaldo. Las salas viven en memoria de una sola instancia.
 
-- Node 24, `npm ci --omit=dev --ignore-scripts`, `npm start`.
-- Una instancia de servicio y disco de 1 GB montado en `/var/data`.
-- `DATA_DIR=/var/data`, `NODE_ENV=production`.
-- En Render se detecta automáticamente `RENDER_EXTERNAL_URL`, que contiene la dirección HTTPS del servicio. Se utiliza para validar el origen del navegador, activar cookies Secure y generar invitaciones aunque la conexión interna de Render al proceso Node sea HTTP.
-- `PUBLIC_URL` es opcional: definir `PUBLIC_URL=https://<dominio-real>` si se usa un dominio propio o se desea una dirección preferida para las invitaciones. Usar el origen completo, sin rutas. Se aceptan tanto ese dominio como la dirección del servicio suministrada por Render; los demás orígenes se rechazan, también en WebSocket.
-- El puerto usa `PORT` de Render. La comprobación de salud es `/api/health`. El dominio HTTPS permite WebSocket WSS en `/online`.
-
-El Blueprint especifica un servicio con coste y no despliega por sí solo. El mismo servidor debe atender HTTP y WebSocket. No ejecutar réplicas independientes contra copias diferentes del archivo: ni las sesiones ni las salas se compartirían.
-
-### Error «Origen no permitido» al registrar o entrar
-
-En versiones anteriores, sin `PUBLIC_URL` el servidor comparaba el HTTPS del navegador con el HTTP de la conexión interna del proxy y rechazaba el registro. Un `PUBLIC_URL` con un dominio distinto, `http://` o una dirección local también podía provocar el rechazo.
-
-Como solución inmediata para esas versiones, configurar en el panel de Render → Environment `PUBLIC_URL=https://<nombre-del-servicio>.onrender.com` con la dirección exacta abierta en el navegador, sin comillas, y guardar/reiniciar el servicio. Al usar un dominio propio, configurar ese origen HTTPS. El valor de ejemplo no debe copiarse literalmente.
-
-La versión actual detecta la dirección de Render automáticamente. El Blueprint ya no solicita `PUBLIC_URL` al crear un servicio. Render conserva las variables existentes aunque se retiren del Blueprint: corregir o eliminar manualmente un `PUBLIC_URL` anterior si apunta a un dominio equivocado, especialmente para evitar invitaciones con una dirección antigua. No configurar `RENDER_EXTERNAL_URL` manualmente.
+Escribe el origen del servidor en `servidor-online.json`, junto a `R-Dream.exe`. Por ejemplo, `{"url":"https://online.tu-dominio.com"}`. Con la URL vacía, el portable puede jugar y guardar en SQLite.
 
 ## Copias de seguridad
 
@@ -70,8 +55,6 @@ Para la prueba de navegador: `npm ci`, `npx playwright install chromium` y `npm 
 ## Fuentes oficiales
 
 - [Node.js 24: SQLite](https://nodejs.org/download/release/v24.14.0/docs/api/sqlite.html).
-- [Render: discos persistentes](https://render.com/docs/disks).
-- [Render: WebSockets](https://render.com/docs/websocket).
 
 
 ## Actualización: campaña, colección y especialidades

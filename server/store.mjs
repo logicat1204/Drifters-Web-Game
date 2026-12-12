@@ -1,4 +1,5 @@
-import {classicAvatar} from '../js/avatar.mjs';
+import {defaultStudioAvatar,isStudioRig,studioAvatarForProfile,studioShopItem} from '../js/studio-avatar.mjs';
+import {STUDIO_SHOP} from '../js/studio-shop.mjs';
 import {UPGRADES,VEHICLE_PARTS,stockBuild,validateBuild,buildKey} from '../js/tuning.mjs';
 import {DatabaseSync,backup} from 'node:sqlite';
 import {mkdirSync,readFileSync} from 'node:fs';
@@ -7,9 +8,7 @@ import {promisify} from 'node:util';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {CARS,STARTER_CARS,ALL_CARS,HANDLING_VERSION,ALL_TRACKS as TRACKS} from '../js/sim.mjs';
-import {DEFAULT_AVATAR,defaultAvatar,validateAvatar,migrateAvatar,cosmeticId,avatarLayers,COSMETICS,avatarInventory,animeAvatar} from '../js/avatar.mjs';
-import {defaultAvatar3D} from '../js/avatar-3d.mjs';
-import {avatarPortraitUpdate,avatarPortraitKey,defaultAvatarPortrait} from './avatar-portraits.mjs';
+import {defaultAvatar,validateAvatar,migrateAvatar,cosmeticId,avatarLayers,COSMETICS,avatarInventory} from '../js/avatar.mjs';
 import {CAMPAIGN_CHAPTERS,campaignStage,stageAvailable,campaignReward,campaignReplayReward,campaignStages} from '../js/campaign.mjs';
 import {campaignChest,campaignEvent,campaignFocusUnlocks,canViewStory,chestAvailable,eventAvailable} from '../js/campaign-events.mjs';
 import {FOCUS_TYPES} from '../js/focus.mjs';
@@ -37,14 +36,21 @@ export function profileUpdate(current,data){
   if(!FOCUS_TYPES[selectedFocus]||selectedFocus!=='balance'&&!current.focusUnlocked.includes(selectedFocus))throw Error('Esa especialidad todavía está bloqueada.');
   const stage=data.arcadeStage??current.arcadeStage;
   if(!Number.isInteger(stage)||stage<0||stage>=TRACKS.length)throw Error('Etapa inválida.');
-  const avatar=data.avatar===undefined?current.avatar:validateAvatar(data.avatar),owned=new Set(current.cosmetics);
-  for(const slot of ['hair','eyes','mouth','outfit','accessory','makeup',...(avatar.rig==='anime-v4'||avatar.version===3?['bottom']:[]),...(avatar.version===3?['shoes']:[])])if(!owned.has(cosmeticId(avatar.base,slot,avatar[slot]||'vrm-original')))throw Error('Ese cosmético no pertenece a tu inventario.');
+  const selected=data.avatar===undefined?current.avatar:validateAvatar(data.avatar),owned=new Set(current.cosmetics);
+  if(isStudioRig(selected.rig)){
+    const garment=studioShopItem(selected.base,'outfit',selected.outfit);
+    if(garment&&!owned.has(garment.id))throw Error('Ese cosmético no pertenece a tu inventario.');
+  }else{
+    for(const slot of ['hair','eyes','mouth','outfit','accessory','makeup',...(selected.rig==='anime-v4'||selected.version===3?['bottom']:[]),...(selected.version===3?['shoes']:[])])if(!owned.has(cosmeticId(selected.base,slot,selected[slot]||'vrm-original')))throw Error('Ese cosmético no pertenece a tu inventario.');
+  }
+  const avatar=studioAvatarForProfile(selected);
   const mode=data.portraitMode??current.portraitMode;
   if(!['avatar','photo'].includes(mode))throw Error('Elige foto o avatar.');
   if(mode==='photo'&&!current.hasPhoto)throw Error('Sube una foto antes de continuar.');
   const licenseBackground=data.licenseBackground===undefined?current.licenseBackground??null:data.licenseBackground;
   if(licenseBackground!==null&&(typeof licenseBackground!=='string'||!/^\d{3,8}$/.test(licenseBackground)))throw Error('Fondo de licencia inválido.');
-  return {displayName,car,grantStarter,selectedFocus,stage,avatar,mode,licenseBackground,avatarImage:data.avatar===undefined&&data.avatarPortrait===undefined?null:avatarPortraitUpdate(current,avatar,data.avatarPortrait),onboarded:current.onboarded||data.complete===true};
+  if(data.avatarPortrait!==undefined)throw Error('Elige la imagen personalizada desde tu licencia.');
+  return {displayName,car,grantStarter,selectedFocus,stage,avatar,mode,licenseBackground,onboarded:current.onboarded||data.complete===true};
 }
 export function checkChapterStory(cleared,chapter,phase){
   const value=typeof chapter==='string'?chapter:'',eventStory=value.startsWith('map:');
@@ -98,7 +104,7 @@ export class Store {
     if(version===0){this.db.exec('BEGIN IMMEDIATE');try{this.db.exec(readFileSync(new URL('./migrations/001-accounts.sql',import.meta.url),'utf8'));this.db.exec('COMMIT');}catch(error){this.db.exec('ROLLBACK');this.db.close();throw error;}}
 
     this.db.exec('BEGIN IMMEDIATE');try{
-      const insert=this.db.prepare('INSERT OR IGNORE INTO cosmetics(id,slot,rig) VALUES(?,?,?)');for(const item of COSMETICS)insert.run(item.id,item.slot,item.rig);
+      this.syncCosmetics();
       if(version<2){
         const update=this.db.prepare('UPDATE profiles SET avatar=?,photo_version=photo_version+1 WHERE user_id=?');
         const grant=this.db.prepare('INSERT OR IGNORE INTO inventory(user_id,item_id,acquired_at) VALUES(?,?,?)');
@@ -151,7 +157,7 @@ export class Store {
       return result;
     }catch(error){this.db.exec('ROLLBACK');throw error;}
   }
-  syncCosmetics(){const insert=this.db.prepare('INSERT OR IGNORE INTO cosmetics(id,slot,rig) VALUES(?,?,?)');for(const item of COSMETICS)insert.run(item.id,item.slot,item.rig);}
+  syncCosmetics(){const insert=this.db.prepare('INSERT OR IGNORE INTO cosmetics(id,slot,rig) VALUES(?,?,?)');for(const item of [...COSMETICS,...STUDIO_SHOP])insert.run(item.id,item.slot,item.rig);}
   markChapterStory(id,chapter,phase){
     checkChapterStory(this.progression(id).campaign.map(s=>s.id),chapter,phase);
     this.db.prepare('INSERT OR IGNORE INTO chapter_story_seen VALUES(?,?,?,?)').run(id,chapter,phase,this.now());return this.user(id);
@@ -172,7 +178,7 @@ export class Store {
     const salt=randomBytes(16).toString('hex'),hash=await derivePassword(pass,salt),id=randomUUID();
     this.db.exec('BEGIN IMMEDIATE');try{
       this.db.prepare('INSERT INTO users(id,username,password_hash,salt,created_at,email) VALUES(?,?,?,?,?,?)').run(id,name,hash.toString('hex'),salt,this.now(),email);
-      this.db.prepare('INSERT INTO profiles(user_id,display_name,avatar) VALUES(?,?,?)').run(id,name,JSON.stringify(defaultAvatar('male')));
+      this.db.prepare('INSERT INTO profiles(user_id,display_name,avatar) VALUES(?,?,?)').run(id,name,JSON.stringify(defaultStudioAvatar('male')));
       this.db.prepare('INSERT INTO wallets(user_id) VALUES(?)').run(id);
       const grant=this.db.prepare('INSERT INTO inventory VALUES(?,?,?)');for(const item of COSMETICS)if(item.starter)grant.run(id,item.id,this.now());this.db.exec('COMMIT');
     }catch(error){this.db.exec('ROLLBACK');if(/users\.email/.test(error.message))throw duplicateEmail();if(/UNIQUE/.test(error.message))throw Object.assign(Error('Ese nombre de usuario ya está ocupado.'),{status:409});throw error;}return this.user(id);
@@ -192,15 +198,14 @@ export class Store {
     }catch(error){if(/users\.email/.test(error.message))throw duplicateEmail();throw error;}
     return this.user(id);
   }
-  user(id){const p=this.db.prepare('SELECT u.id,u.username,u.email,u.created_at,p.license_background,p.display_name,p.avatar,p.avatar_portrait_key,p.photo_version,p.portrait_mode,p.photo IS NOT NULL AS has_photo,p.default_car,p.arcade_stage,p.onboarded,p.focus_type FROM users u JOIN profiles p ON p.user_id=u.id WHERE u.id=?').get(id);if(!p)return null;return {id:p.id,username:p.username,hasEmail:!!p.email,licenseBackground:p.license_background,displayName:p.display_name,focusType:p.focus_type,...this.progression(id),avatar:classicAvatar(JSON.parse(p.avatar)),avatarPortraitKey:p.avatar_portrait_key||null,avatarPortraitReady:!!p.avatar_portrait_key,portraitMode:p.portrait_mode,portraitUrl:`/api/users/${p.id}/portrait?v=${p.photo_version}`,photoVersion:p.photo_version,hasPhoto:!!p.has_photo,defaultCar:p.default_car,arcadeStage:p.arcade_stage,onboarded:!!p.onboarded,createdAt:p.created_at};}
+  user(id){const p=this.db.prepare('SELECT u.id,u.username,u.email,u.created_at,p.license_background,p.display_name,p.avatar,p.photo_version,p.portrait_mode,p.photo IS NOT NULL AS has_photo,p.default_car,p.arcade_stage,p.onboarded,p.focus_type FROM users u JOIN profiles p ON p.user_id=u.id WHERE u.id=?').get(id);if(!p)return null;return {id:p.id,username:p.username,hasEmail:!!p.email,licenseBackground:p.license_background,displayName:p.display_name,focusType:p.focus_type,...this.progression(id),avatar:studioAvatarForProfile(JSON.parse(p.avatar)),portraitMode:p.portrait_mode,portraitUrl:`/api/users/${p.id}/portrait?v=${p.photo_version}`,photoVersion:p.photo_version,hasPhoto:!!p.has_photo,defaultCar:p.default_car,arcadeStage:p.arcade_stage,onboarded:!!p.onboarded,createdAt:p.created_at};}
   createSession(id){const token=randomBytes(32).toString('hex'),csrf=randomBytes(24).toString('hex');this.db.prepare('DELETE FROM sessions WHERE expires_at<=?').run(this.now());this.db.prepare('INSERT INTO sessions VALUES(?,?,?,?)').run(hashToken(token),id,csrf,this.now()+30*24*60*60*1000);return {token,csrf};}
   session(token){if(typeof token!=='string'||!/^[a-f0-9]{64}$/.test(token))return null;const row=this.db.prepare('SELECT user_id,csrf,expires_at FROM sessions WHERE token_hash=? AND expires_at>?').get(hashToken(token),this.now());return row?{user:this.user(row.user_id),csrf:row.csrf,token}:null;}
   logout(token){if(token)this.db.prepare('DELETE FROM sessions WHERE token_hash=?').run(hashToken(token));}
   updateProfile(id,data){
     this.db.exec('BEGIN IMMEDIATE');
     try {
-      const {displayName,car,grantStarter,selectedFocus,stage,avatar,mode,onboarded,licenseBackground,avatarImage}=profileUpdate(this.user(id),data);
-      if(avatarImage)this.db.prepare('UPDATE profiles SET avatar_portrait=?,avatar_portrait_key=? WHERE user_id=?').run(avatarImage.bytes,avatarImage.key,id);
+      const {displayName,car,grantStarter,selectedFocus,stage,avatar,mode,onboarded,licenseBackground}=profileUpdate(this.user(id),data);
       if(grantStarter)this.db.prepare('INSERT INTO owned_cars VALUES(?,?,?)').run(id,car,this.now());
       this.db.prepare('UPDATE profiles SET display_name=?,avatar=?,portrait_mode=?,default_car=?,arcade_stage=?,onboarded=?,focus_type=?,license_background=?,photo_version=photo_version+1 WHERE user_id=?').run(displayName,JSON.stringify(avatar),mode,car,stage,Number(onboarded),selectedFocus,licenseBackground,id);
       this.db.exec('COMMIT');
@@ -209,7 +214,7 @@ export class Store {
   }
   setPhoto(id,bytes,mime){this.db.prepare('UPDATE profiles SET photo=?,photo_mime=?,photo_version=photo_version+1 WHERE user_id=?').run(bytes,mime,id);return this.user(id);}
   photo(id){const p=this.db.prepare('SELECT photo,photo_mime FROM profiles WHERE user_id=?').get(id);return p?.photo?{bytes:Buffer.from(p.photo),mime:p.photo_mime}:null;}
-  portrait(id,transparent=false){const p=this.db.prepare('SELECT portrait_mode,photo,photo_mime,avatar,avatar_portrait,avatar_portrait_key FROM profiles WHERE user_id=?').get(id);if(!p)return null;if(p.portrait_mode==='photo'&&p.photo)return {bytes:Buffer.from(p.photo),mime:p.photo_mime};const a=classicAvatar(JSON.parse(p.avatar));if(a.version===3)return {bytes:p.avatar_portrait?Buffer.from(p.avatar_portrait):defaultAvatarPortrait(a.base),mime:'image/png'};return {bytes:Buffer.from(avatarSvg(a,transparent)),mime:'image/svg+xml'};}
+  portrait(id,transparent=false){const p=this.db.prepare('SELECT portrait_mode,photo,photo_mime,avatar FROM profiles WHERE user_id=?').get(id);if(!p)return null;if(p.portrait_mode==='photo'&&p.photo)return {bytes:Buffer.from(p.photo),mime:p.photo_mime};return {bytes:Buffer.from(avatarSvg(studioAvatarForProfile(JSON.parse(p.avatar)),transparent)),mime:'image/svg+xml'};}
   progression(id){
     const cleared=this.db.prepare('SELECT level_id AS id,CASE WHEN handling=? THEN best_time END AS bestTime,best_points AS bestPoints,reward_coins AS rewardCoins FROM campaign_progress WHERE user_id=?').all(HANDLING_VERSION,id);
     const campaignChests=this.db.prepare("SELECT reason FROM economy_ledger WHERE user_id=? AND reason LIKE 'chest:%'").all(id).map(row=>row.reason.slice(6));
@@ -303,6 +308,15 @@ export class Store {
     }catch(error){this.db.exec('ROLLBACK');throw error;}
   }
   goldenKeys(id){return this.db.prepare('SELECT golden_keys FROM ranked_wallets WHERE user_id=?').get(id)?.golden_keys||0;}
+  onlineProgress(id){
+    const runs=this.db.prepare("SELECT * FROM runs WHERE user_id=? AND source='online' ORDER BY created_at,id").all(id);
+    const awards=this.db.prepare("SELECT id,delta,reason,run_id FROM economy_ledger WHERE user_id=? AND reason IN ('online','online-direct','ranked','ranked-season') ORDER BY created_at,id").all(id).map(award=>{
+      if(award.reason!=='ranked-season')return award;
+      const rows=this.rankedRows(Number(award.run_id.split(':')[0])),pilot=rows.find(row=>row.userId===id);
+      return {...award,keys:pilot?seasonAward(pilot.rank,rows.length).keys:0};
+    });
+    return {runs,awards};
+  }
   setFavoriteCard(id,card){
     if(card===null)this.db.prepare('DELETE FROM favorite_cards WHERE user_id=?').run(id);
     else{
@@ -351,11 +365,15 @@ export class Store {
   }
   buy(id,kind,key){
     if(kind==='car'&&!this.db.prepare('SELECT onboarded FROM profiles WHERE user_id=?').get(id)?.onboarded)throw Error('Completa tu licencia y elige tu coche inicial.');
-    const item=kind==='car'?shopCars.find(c=>c.id===key):kind==='cosmetic'?COSMETICS.find(c=>c.id===key):null;
+    const item=kind==='car'?shopCars.find(c=>c.id===key):kind==='cosmetic'?STUDIO_SHOP.find(c=>c.id===key)||COSMETICS.find(c=>c.id===key):null;
     if(!item||item.availableForSale===false||!Number.isInteger(item.price)||item.price<=0)throw Error('Artículo de tienda inválido.');
     this.db.exec('BEGIN IMMEDIATE');try{
       const owns=kind==='car'?this.db.prepare('SELECT 1 FROM owned_cars WHERE user_id=? AND car_id=?').get(id,key):this.db.prepare('SELECT 1 FROM inventory WHERE user_id=? AND item_id=?').get(id,key);
       if(!owns){
+        if(item.studio){
+          const {avatar}=this.db.prepare('SELECT avatar FROM profiles WHERE user_id=?').get(id);
+          if(!item.bases.includes(studioAvatarForProfile(JSON.parse(avatar)).base))throw Object.assign(Error('Esta prenda no está disponible para tu avatar.'),{status:409});
+        }
         if(kind==='car'&&item.era==='mf-ghost')assertShopEra(item,this.db.prepare('SELECT level_id FROM campaign_progress WHERE user_id=?').all(id).map(row=>row.level_id));
         const golden=item.currency==='golden-keys';
         if(golden){
@@ -415,12 +433,13 @@ export class Store {
 const layerCache=new Map();
 export function avatarSvg(value,transparent=false){
   const layers=avatarLayers(value),defs=[],images=[];
+  const imageSize=isStudioRig(value.rig)?'x="16" width="480" height="640"':'width="512" height="640"';
   if(value.rig==='anime-v4')defs.push('<clipPath id="head"><path d="M0 0h512v232H315l20 72H177l20-72H0z"/></clipPath><clipPath id="head-ponytail"><path d="M0 65h512v167H315l20 72H177l20-72H0z"/></clipPath><clipPath id="cuffs"><path d="M0 604h512v36H0z"/></clipPath><clipPath id="arms"><path d="M0 235h151l17 120-45 285H0zM361 235h151v405H389l-45-285z"/></clipPath><clipPath id="tank-female"><path d="M170 243Q256 270 342 243L358 410 339 532Q256 537 173 532L154 410z"/></clipPath><clipPath id="tank-male"><path d="M106 282 188 270Q201 302 256 302Q311 302 324 270L406 282 376 485 369 538H143L136 485z"/></clipPath><clipPath id="shirt-body"><path d="M0 220h512v302H0zM0 522h145v118H0zM367 522h145v118H367z"/></clipPath>');
   if(value.rig==='anime-v4'){const female=value.base==='female',x=female?216:204,y=female?239:259,r=female?40:52;defs.push(`<clipPath id="neck-opening"><path clip-rule="evenodd" d="M0 0h512v640H0zM${x} ${y-22}h${r*2}v36h-${r*2}z"/></clipPath>`);}
   for(const [i,layer] of layers.entries()){
     const key=layer.id+':'+(layer.revision||''),file=layer.url?path.resolve(root,'.'+decodeURIComponent(layer.url)):path.join(root,'assets/avatars/v2/layers',layer.id+'.png');
     if(!file.startsWith(path.join(root,'assets')+path.sep))throw Error('Capa inválida.');
-    if(!layerCache.has(key)){if(layerCache.size>512)layerCache.clear();try{layerCache.set(key,readFileSync(file).toString('base64'));}catch(error){if(layer.url)return avatarSvg(defaultAvatar(value.base==='female'?'female':'male'),transparent);throw error;}}
+    if(!layerCache.has(key)){if(layerCache.size>512)layerCache.clear();try{layerCache.set(key,readFileSync(file).toString('base64'));}catch(error){if(layer.url&&!isStudioRig(value.rig))return avatarSvg(defaultAvatar(value.base==='female'?'female':'male'),transparent);throw error;}}
     if(layer.tint)defs.push(`<filter id="t${i}" color-interpolation-filters="sRGB"><feFlood flood-color="${layer.tint}"/><feComposite in2="SourceAlpha" operator="in"/></filter>`);
     const original=layer.material==='fabric'?'#344750':layer.id.endsWith('/body')||layer.id.endsWith('/head')?'#dcb28c':layer.id.includes('/hair-')?'#242730':'#344750';
     const tone=layer.tone&&layer.tone!==original;
@@ -430,7 +449,9 @@ export function avatarSvg(value,transparent=false){
       const matrix=skin?rgb.flatMap((v,j)=>[...rgb.map((_,k)=>k===j?v/[220/255,178/255,140/255][j]:0),0,0]):rgb.flatMap(v=>[.2126*.8,.7152*.8,.0722*.8,0,v*.62-.045]);
       defs.push(`<filter id="c${i}" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="${[...matrix,0,0,0,1,0].join(' ')}"/></filter>`);
     }
-    images.push(`<image width="512" height="640" href="data:image/png;base64,${layerCache.get(key)}"${layer.tint?` filter="url(#t${i})"`:tone?` filter="url(#c${i})"`:''}${(layer.clip||value.rig==='anime-v4'&&/\/outfit-(jacket|hoodie|racer|rally)$/.test(layer.id))?` clip-path="url(#${layer.clip||'neck-opening'})"`:''}${layer.transform?` transform="${layer.transform}"`:''}/>`);
+    if(layer.colorMatrix)defs.push(`<filter id="c${i}" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="${layer.colorMatrix.join(' ')}"/></filter>`);
+    const filter=layer.tint?` filter="url(#t${i})"`:tone||layer.colorMatrix?` filter="url(#c${i})"`:'';
+    images.push(`<image ${imageSize} href="data:image/png;base64,${layerCache.get(key)}"${filter}${(layer.clip||value.rig==='anime-v4'&&/\/outfit-(jacket|hoodie|racer|rally)$/.test(layer.id))?` clip-path="url(#${layer.clip||'neck-opening'})"`:''}${layer.transform?` transform="${layer.transform}"`:''}/>`);
   }
   const background=transparent?'':'<path fill="#273c43" d="M0 0h512v640H0z"/><path fill="#3c5358" d="M0 500 512 80v560H0z"/>';
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 640"><defs>${defs.join('')}</defs>${background}${images.join('')}</svg>`;

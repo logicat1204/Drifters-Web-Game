@@ -1,5 +1,6 @@
 import {COMPLEMENT_MODELS} from './roadside-complements.mjs';
 import {createTerrainField} from './terrain-field.mjs';
+import {planFinishArea,buildFinishArea} from './finish-area.mjs';
 import {PART2_MODELS} from './scenery-part2.mjs';
 import {packScene,boundsDistance} from './scene-batches.mjs';
 import {applyBuild,appearanceKey} from './tuning.mjs';
@@ -7,9 +8,12 @@ import { ALL_CARS as CARS, STARTER_CARS, sample, worldAt, mix, clamp } from './s
 import { createRoadIndex } from './scenery.mjs';
 import {FOCUS_TYPES} from './focus.mjs';
 import {chunkVisible,viewPlanes,mirrorLayout,SCENERY_DISTANCES,fadeBetween} from './render-performance.mjs';
-import {createEnvironment} from './environment.mjs';
+import {dressRoad} from './trackside.mjs';
+import {TRACKSIDE_TILES} from './trackside-assets.mjs';
+import {createEnvironment,environmentZone} from './environment.mjs';
 import {TEXTURES} from './scenery-assets.mjs';
-import {MenuModel,parseMenuModel} from './menu-model.mjs';
+import {StaticSceneModel,parseStaticSceneModel} from './static-scene-model.mjs';
+import {chooseOverlook,buildOverlookDecor} from './menu-overlook.mjs';
 import {VehicleModels,ORIGINAL_CARS} from './vehicle-model.mjs';
 import {CabinView} from './cabin-view.js';
 import {cabinProfile} from './cabin-geometry.mjs';
@@ -22,6 +26,9 @@ import {HEADLIGHT_GLSL} from './headlights.mjs';
 const V = (x=0,y=0,z=0) => [x,y,z];
 const sceneryModel=(pack,name)=>new URL(`../assets/touge_city_assets_part${pack}/models/${name}.glb`,import.meta.url);
 const SKID_SEGMENTS=256, SKID_VERTICES=12, SKID_BYTES=SKID_VERTICES*14*4;
+const OVERLOOK_CAR=[2.0,0,3.15],OVERLOOK_HEADING=.18;
+const OVERLOOK_LAMPS=[-17.1,5.6,-7,1.1,1.9,5.6,-7,1.1,0,0,0,0];
+const NO_LIGHTS=new Float32Array(12);
 const GARAGE_FIXTURES=[
   ['workbench_pegboard',1.35,[-4.3,0,-6.6]],
   ['toolbox_small',1.22,[-4.02,1.3,-6.55]],
@@ -104,7 +111,7 @@ class Geometry {
   cylinderZ(x,y,z,r,w,c,sides=12) {
     for(let i=0;i<sides;i++){const a=i/sides*Math.PI*2,b=(i+1)/sides*Math.PI*2,p=(dz,t)=>V(x+Math.cos(t)*r,y+Math.sin(t)*r,z+dz);this.quad(p(-w/2,a),p(-w/2,b),p(w/2,b),p(w/2,a),c);this.triangle(V(x,y,z-w/2),p(-w/2,b),p(-w/2,a),c);this.triangle(V(x,y,z+w/2),p(w/2,a),p(w/2,b),c);}
   }
-  upload(gl) { const buffer=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,buffer); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(this.data),gl.STATIC_DRAW); const mesh={buffer,count:this.data.length/14}; this.data=[]; return mesh; }
+  upload(gl) { const buffer=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,buffer); gl.bufferData(gl.ARRAY_BUFFER,this.data instanceof Float32Array?this.data:new Float32Array(this.data),gl.STATIC_DRAW); const mesh={buffer,count:this.data.length/14}; this.data=[]; return mesh; }
 }
 function meshCar(gl,color,modelId,build={}) {
   const spec=CARS.find(c=>c.id===modelId),id=spec?.mesh||modelId;
@@ -316,10 +323,17 @@ export class Renderer {
           return;
         }
         #endif
-        vec4 texel=vec4(1.);float tile=-1.;if(vSurface.z>=0.){tile=floor((uDay>.5?vSurface.z:vSurface.w)+.5);if(uAtlasReady<.5){if(tile>=29.&&tile<=32.)discard;texel=vec4(.6,.65,.55,1.);}else {vec2 cell=vec2(mod(tile,8.),floor(tile/8.)),uv=(cell*256.+8.+vec2(fract(vSurface.x),1.-fract(vSurface.y))*240.)/2048.;
+        vec4 texel=vec4(1.);float tile=-1.;if(vSurface.z>=0.){tile=floor((uDay>.5?vSurface.z:vSurface.w)+.5);if(uAtlasReady<.5){if((tile>=29.&&tile<=32.)||(tile>=42.&&tile<=48.))discard;texel=vec4(.6,.65,.55,1.);}else {vec2 cell=vec2(mod(tile,8.),floor(tile/8.)),uv=(cell*256.+8.+vec2(fract(vSurface.x),1.-fract(vSurface.y))*240.)/2048.;
         ${this.textureGrad?'vec2 dx=dFdx(vSurface.xy)*vec2(240./2048.,-240./2048.),dy=dFdy(vSurface.xy)*vec2(240./2048.,-240./2048.);dx*=min(1.,.0078125/max(length(dx),.000001));dy*=min(1.,.0078125/max(length(dy),.000001));texel=texture2DGradEXT(uAtlas,uv,dx,dy);':'texel=texture2D(uAtlas,uv);'}
         if(texel.a<.45)discard;}}
-        if(uBackdrop>1.5){gl_FragColor=vec4(texel.rgb*vColor.rgb,uAlpha);return;}
+        if(uBackdrop>1.5){
+          vec3 sky=texel.rgb*vColor.rgb;
+          if(uBackdrop>2.5){
+            float gray=dot(sky,vec3(.28,.56,.16));
+            sky=mix(vec3(gray)*vec3(.89,.97,1.06),uFog,.52);
+          }
+          gl_FragColor=vec4(sky,uAlpha);return;
+        }
         if(uBackdrop>.5){
           vec3 backdrop=texel.rgb*vColor.rgb*mix(.13,.95,uDay);
           if(uWet>.5){
@@ -351,7 +365,27 @@ export class Renderer {
         float brake=1.;if(vColor.a>.8&&vColor.r>.6&&vColor.g<.2)brake=.55+uBrake*.65;
         vec3 base=vColor.rgb*texel.rgb;float kind=floor(-vSurface.z+.5);
         if(uVehicle>.5){grain=1.;if(kind==2.||kind==8.)base=uVehiclePaint;if(kind==7.)base=uWheelColor;if(kind==8.&&uCarbon>.5){float weave=mod(floor(vSurface.x*100.)+floor(vSurface.y*100.),2.);base=mix(vec3(.055,.065,.08),vec3(.075,.085,.10),weave);}}
-        vec3 c=mix(base*(light+headlights)*grain,base*1.35*brake,vColor.a*lamp);float opacity=uAlpha;
+        vec3 lit=base*(light+headlights)*grain;
+        if(uVehicle<.5&&headlights>0.){
+          // Compress the highlights on pale walls without dimming the asphalt.
+          vec3 peak=max(lit-.68,vec3(0.));
+          lit=min(lit,vec3(.68))+peak/(1.+peak*3.);
+        }
+        vec3 c=mix(lit,base*1.35*brake,max(0.,vColor.a)*lamp);float opacity=uAlpha;
+        // Asphalt stores canopy exposure in negative emission. Soft shadows stay fixed
+        // in world space and fade away in rain, tunnels and after sunset.
+        if(tile==0.&&vColor.a<0.){
+          float edge=abs(vSurface.x-1.325)/1.325;
+          float wheel=abs(fract(vSurface.x/1.325)-.5);
+          c*=1.-.15*smoothstep(.75,1.,edge)-.055*(1.-smoothstep(.025,.11,abs(wheel-.17)));
+          if(daylight>.2&&uAtlasReady>.5){
+            vec2 uv=fract(vWorld.xz*.046);
+            vec2 maskCell=vec2(${TRACKSIDE_TILES.canopy%8}.,${Math.floor(TRACKSIDE_TILES.canopy/8)}.);
+            float shadow=1.-texture2D(uAtlas,(maskCell*256.+8.+uv*240.)/2048.).r;
+            float reach=.57+.35*sin(vSurface.y*.71+vSurface.x*1.3)+edge*.39;
+            c*=1.-vec3(.44,.38,.28)*shadow*reach*(-vColor.a)*daylight*(1.-uWet*.8);
+          }
+        }
         if(vSurface.z<-19.5&&vSurface.z>-20.5){
           float across=(vSurface.x-.5)*4.;
           opacity*=exp(-across*across)*(1.-smoothstep(.88,1.,vSurface.y));
@@ -507,11 +541,15 @@ export class Renderer {
     gl.depthMask(true);
   }
   buildMenuScene(){
-    const gl=this.gl,g=new Geometry(),sky=new Geometry(),hills=new Geometry(),lights=new Geometry();
+    const gl=this.gl,g=new Geometry(),hills=new Geometry(),lights=new Geometry();
     // A separate overlook leaves the race geometry and collision corridors untouched.
-    sky.surface(V(-2200,-600,-1400),V(2200,-600,-1400),V(2200,1500,-1400),V(-2200,1500,-1400),TEXTURES.sky_sunset,[[0,0],[1,0],[1,1],[0,1]],[1,1,1,0]);
-    this.menuSky=sky.upload(gl);
-    let seed=826;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+    const sky=(tile,tint)=>{
+      const mesh=new Geometry();
+      mesh.surface(V(-2200,-600,-1400),V(2200,-600,-1400),V(2200,1500,-1400),V(-2200,1500,-1400),tile,undefined,tint);
+      return mesh.upload(gl);
+    };
+    this.menuSky=sky(TEXTURES.sky_sunset,[1,1,1,0]);
+    this.menuClouds=sky(TEXTURES.sky_day,[.62,.72,.81,0]);
     for(let layer=0;layer<4;layer++){
       const z=-1000+layer*205,step=60,colors=['#9aa9ba','#718b9e','#496979','#294c55'],height=x=>70-layer*38+(70-layer*14)*Math.sin(x/500+layer*.9)+(16-layer*2)*Math.sin(x/170+layer*1.3)+5*Math.cos(x/90+layer);
       let a=V(-2800,height(-2800),z);
@@ -538,17 +576,26 @@ export class Renderer {
     for(let i=0;i<35;i++){const x=-150+i*11,z=-155+Math.sin(i*.28)*16,y=-15+Math.sin(i*.19)*6;g.box(x,y,z,.24,.20,.24,[.94,.79,.55,1]);}
     this.menuGround=g.upload(gl);this.menuLightPools=lights.upload(gl);
   }
+  refreshOverlook(){
+    this.overlook=chooseOverlook(this.overlook);
+    const decor=new Geometry();
+    buildOverlookDecor(decor,this.overlook);
+    if(this.menuDecor)this.gl.deleteBuffer(this.menuDecor.buffer);
+    this.menuDecor=decor.upload(this.gl);
+    this.boundBuffer=null;
+  }
   renderMenu(mode,w,h){
-    const gl=this.gl,u=this.uniforms,mobile=w/h<.85,garage=mode==='garage',workshop=mode==='workshop',exhibition=mode==='menu';
+    const gl=this.gl,u=this.uniforms,mobile=w/h<.85,garage=mode==='garage',workshop=mode==='workshop',mainMenu=mode==='menu';
     const starter=mode==='starter';
     const dealership=mode==='shop'&&this.shopSection==='dealer',collection=mode==='collection',showroom=dealership||collection,indoors=garage||workshop||showroom;
-    if(exhibition&&!this.menuModel){this.menuModel=new MenuModel(gl);this.menuModel.load().then(()=>{this.boundBuffer=null;});}
+    if(mainMenu&&!this.overlook)this.refreshOverlook();
+    const weather=mainMenu?this.overlook.weather:null,wet=weather?.id==='rain',cloudy=weather&&weather.id!=='clear';
     let garageModels;
     if((garage||workshop)&&this.environmentDetail>0){
       this.garageModels??=new Map();
       const load=(name,scale,offset)=>{
         if(!this.garageModels.has(name)){
-          const model=new MenuModel(gl,sceneryModel(5,name),scale,offset);
+          const model=new StaticSceneModel(gl,sceneryModel(5,name),scale,offset);
           this.garageModels.set(name,model);
           model.load().then(()=>{this.boundBuffer=null;});
         }
@@ -561,16 +608,19 @@ export class Renderer {
     }
     const drift=this.reducedMotion?.matches?0:Math.sin(this.time*.08)*.24;
     const zoom=collection?this.collectionZoom||1:1;
-    const eye=starter?[0,3.45,12.4]:garageModels?(mobile?[3.7,2.8,8.1]:[6.4+drift,2.8,7.5-drift]):showroom?(mobile?[10.8,3.3,14]:[7.5,2.6,9.4]).map(value=>value/zoom):mobile?(workshop?[8.5,3.4,12.3]:exhibition?[8.5,3.5,15]:[9.5,3.8,13.8]):exhibition?[8.5+drift,2.9,11.7-drift]:[8.4+drift,2.65,10.8-drift];
-    const target=starter?[0,.65,0]:garageModels?[0,1.15,0]:showroom?[0,.65,0]:mobile?(workshop?[0,.4,.3]:exhibition?[.4,1.6,1]:[-.2,1.8,.3]):exhibition?[-2,.85,1.35]:[workshop?2.5:garage?0:-3.1,.95,1.35];
+    const eye=starter?[0,3.45,12.4]:garageModels?(mobile?[3.7,2.8,8.1]:[6.4+drift,2.8,7.5-drift]):showroom?(mobile?[10.8,3.3,14]:[7.5,2.6,9.4]).map(value=>value/zoom):mobile?(workshop?[8.5,3.4,12.3]:mainMenu?[8.5,3.5,15]:[9.5,3.8,13.8]):mainMenu?[8.5+drift,2.9,11.7-drift]:[8.4+drift,2.65,10.8-drift];
+    const target=starter?[0,.65,0]:garageModels?[0,1.15,0]:showroom?[0,.65,0]:mobile?(workshop?[0,.4,.3]:mainMenu?[.4,1.6,1]:[-.2,1.8,.3]):mainMenu?[-2,.85,1.35]:[workshop?2.5:garage?0:-3.1,.95,1.35];
     this.eye=eye;this.target=target;
     // Keep all three parking spaces in frame at the same horizontal angle on any screen.
     const fov=starter?2*Math.atan(Math.tan(31*Math.PI/180)*h/w):(garageModels?(mobile?64:47):(mobile?49:38))*Math.PI/180;
     const view=lookAt(eye,target),projection=perspective(fov,w/h,.15,4000);
     gl.uniformMatrix4fv(u.uView,false,view);gl.uniformMatrix4fv(u.uProjection,false,projection);
-    gl.uniform1f(u.uWet,0);gl.uniform3fv(u.uFog,[.39,.48,.58]);gl.uniform3fv(u.uEye,eye);gl.uniform1f(u.uDay,.9);gl.uniform1f(u.uTunnel,0);gl.uniform4fv(u['uStreetLights[0]'],new Float32Array(12));gl.uniform1f(u.uFogStart,240);gl.uniform1f(u.uFogEnd,1800);gl.uniform1f(u.uFogFromCar,0);
-    gl.uniform3fv(u.uCar,[0,0,0]);gl.uniform2fv(u.uForward,[0,1]);gl.uniform1f(u.uHeadlights,1);gl.uniform1f(u.uRivalLights,0);
-    gl.uniform4fv(u['uNetCars[0]'],new Float32Array(12));gl.uniform2fv(u['uNetForward[0]'],new Float32Array(6));gl.uniform1f(u.uLampState,1);gl.uniform1f(u.uBrake,0);
+    gl.uniform1f(u.uWet,wet?1:0);gl.uniform1f(u.uWeatherTime,this.reducedMotion?.matches?0:this.time%2048);
+    gl.uniform3fv(u.uFog,weather?.fog??[.39,.48,.58]);gl.uniform3fv(u.uEye,eye);gl.uniform1f(u.uDay,weather?.day??.9);gl.uniform1f(u.uTunnel,0);
+    gl.uniform4fv(u['uStreetLights[0]'],cloudy?OVERLOOK_LAMPS:NO_LIGHTS);gl.uniform1f(u.uFogStart,weather?.near??240);gl.uniform1f(u.uFogEnd,weather?.far??1800);gl.uniform1f(u.uFogFromCar,0);
+    gl.uniform3fv(u.uCar,mainMenu?OVERLOOK_CAR:[0,0,0]);gl.uniform2fv(u.uForward,mainMenu?[Math.sin(OVERLOOK_HEADING),Math.cos(OVERLOOK_HEADING)]:[0,1]);
+    gl.uniform1f(u.uCarSlope,0);gl.uniform1f(u.uHeadlights,1);gl.uniform1f(u.uRivalLights,0);
+    gl.uniform4fv(u['uNetCars[0]'],NO_LIGHTS);gl.uniform2fv(u['uNetForward[0]'],new Float32Array(6));gl.uniform1f(u.uLampState,1);gl.uniform1f(u.uBrake,0);
     if(indoors){
       if(garageModels){
         for(const model of garageModels){
@@ -592,7 +642,14 @@ export class Renderer {
       this.drawCar(this.car.id,transform(0,floor+.035,0,angle),{headlights:false});
       return;
     }
-    gl.disable(gl.DEPTH_TEST);gl.depthMask(false);gl.uniform1f(u.uBackdrop,2);this.draw(this.menuSky);this.draw(this.moon,transform(-900,180,-1000,.73,1.65),.025);this.draw(this.moon,transform(-900,180,-1000,.73,1.25),.055);this.draw(this.moon,transform(-900,180,-1000,.73,.85));gl.uniform1f(u.uBackdrop,0);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);
+    gl.disable(gl.DEPTH_TEST);gl.depthMask(false);gl.uniform1f(u.uBackdrop,cloudy?3:2);
+    this.draw(cloudy?this.menuClouds:this.menuSky);
+    if(!cloudy){
+      this.draw(this.moon,transform(-900,180,-1000,.73,1.65),.025);
+      this.draw(this.moon,transform(-900,180,-1000,.73,1.25),.055);
+      this.draw(this.moon,transform(-900,180,-1000,.73,.85));
+    }
+    gl.uniform1f(u.uBackdrop,0);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);
     this.draw(this.menuHills);this.draw(this.menuGround);
     if(starter){
       for(const [index,car] of STARTER_CARS.entries()){
@@ -602,14 +659,11 @@ export class Renderer {
       }
       return;
     }
-    if(exhibition){for(const [size,alpha]of [[1.1,.06],[.97,.1],[.84,.14]])this.draw(this.shadow,transform(0,0,0,0,size),alpha);}else this.draw(this.shadow,transform(0,0,0),.4);
-    if(exhibition&&this.menuModel.status==='ready'){const stats=this.menuModel.draw(view,projection,eye);this.stats.drawCalls+=stats.drawCalls;this.stats.vertices+=stats.vertices;this.showcaseActive=true;gl.useProgram(this.program);this.boundBuffer=null;gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,this.atlas);gl.activeTexture(gl.TEXTURE0);}
-    else if(exhibition){this.menuFallback??=meshCar(gl,CARS[0].color,CARS[0].id);this.boundBuffer=null;this.draw(this.menuFallback,transform(0,.035,0));}
-    if(exhibition){
-      this.draw(this.shadow,transform(3.15,0,2.7,.18),.4);
-      this.drawCar(this.car.id,transform(3.15,.035,2.7,.18),{headlights:true});
-    }else this.drawCar(this.car.id,transform(0,.035,0),{headlights:true});
-    gl.depthMask(false);this.draw(this.menuLightPools,identity(),.12);gl.depthMask(true);
+    if(mainMenu)this.draw(this.menuDecor);
+    const [x,y,z]=mainMenu?OVERLOOK_CAR:[0,0,0],heading=mainMenu?OVERLOOK_HEADING:0;
+    this.draw(this.shadow,transform(x,y,z,heading),.4);
+    this.drawCar(this.car.id,transform(x,y+.035,z,heading),{headlights:true});
+    gl.depthMask(false);this.draw(this.menuLightPools,identity(),cloudy?.18:.12);gl.depthMask(true);
   }
   buildCarRoom(dealership){
     const g=new Geometry();
@@ -682,6 +736,8 @@ export class Renderer {
     if(this.puddleMesh)gl.deleteBuffer(this.puddleMesh.buffer);
     this.puddleMesh=null;
     if(this.scene)gl.deleteBuffer(this.scene.buffer);if(this.backdrop)gl.deleteBuffer(this.backdrop.buffer);
+    const arrival=planFinishArea(track);
+    const segments=arrival?.index??track.renderSegments??track.points.length-1;
     const g=new Geometry(),roadIndex=createRoadIndex(track);this.sceneryBounds=[];let seed=track.seed*11231;
     const spans=[];let spanStart=6,spanKind='road',sector=0,baseY=0;
     const layer=kind=>{const end=g.data.length/14;if(end>spanStart)spans.push({first:spanStart,count:end-spanStart,kind:spanKind,sector,baseY});spanStart=end;spanKind=kind;};
@@ -689,39 +745,40 @@ export class Renderer {
     const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
     const point=(p,l,y=0)=>V(p.x+Math.cos(p.heading)*l,p.y+y+roadBankHeight(track,p.curve,l),p.z-Math.sin(p.heading)*l);
     const strip=(a,b,l1,l2,y,color)=>g.quad(point(a,l1,y),point(b,l1,y),point(b,l2,y),point(a,l2,y),color);
-    const ground=createTerrainField(track,roadIndex,{fills:layout?.fills}),detailed=this.detailedScenery===true;
+    const ground=createTerrainField(track,roadIndex,{fills:layout?.fills,arrival}),detailed=this.detailedScenery===true;
     const farFoliage=new Geometry(),farSpans=[];
-    const createScenery=()=>createEnvironment(track,g,roadIndex,this.sceneryBounds,{layer,ground,detailed,farFoliage,layout});
-    const basicEnvironment=detailed?null:createScenery();
+    const createScenery=()=>createEnvironment(track,g,roadIndex,this.sceneryBounds,{layer,ground,detailed,farFoliage,layout,arrival});
     const water=['atami','tsubaki','odawara','manazuru','ashinoko'].includes(track.id);
     const minY=Math.min(...track.points.map(p=>p.y))-(water?12:35);
     const minX=Math.min(...track.points.map(p=>p.x))-1500,maxX=Math.max(...track.points.map(p=>p.x))+1500,minZ=Math.min(...track.points.map(p=>p.z))-1500,maxZ=Math.max(...track.points.map(p=>p.z))+1500;
     if(water)g.surface(V(minX,minY,minZ),V(minX,minY,maxZ),V(maxX,minY,maxZ),V(maxX,minY,minZ),TEXTURES.water,[[0,0],[0,40],[40,40],[40,0]]);else g.quad(V(minX,minY,minZ),V(minX,minY,maxZ),V(maxX,minY,maxZ),V(maxX,minY,minZ),'#22372d');
     ground.build(g,(id,y)=>{layer('terrain');sector=-id-1;baseY=y;},TEXTURES.grass);
     layer('road');sector=0;baseY=0;
-    const environment=this.environment=basicEnvironment??createScenery();
-    for(let i=0;i<(track.renderSegments??track.points.length-1);i++) {
+    const environment=this.environment=createScenery();
+    for(let i=0;i<segments;i++) {
       const a=track.points[i],b=track.points[i+1];layer('road');baseY=a.y;
       for(const side of [-1,1]){strip(a,b,side*5.3,side*6.05,-.015,'#747972');g.quad(point(a,side*6.05,-.015),point(b,side*6.05,-.015),point(b,side*6.05,-.48),point(a,side*6.05,-.48),'#5f655f');}
       if(i%Math.max(1,Math.round(48/track.step))===0){const m=COMPLEMENT_MODELS.drainage_grille,c=Math.cos(a.heading),s=Math.sin(a.heading);for(const side of [-1,1]){const p=point(a,side*5.76,-.01);for(let k=0;k<m.data.length;k+=14){const d=m.data;g.data.push(p[0]+d[k]*c+d[k+2]*s,p[1]+d[k+1],p[2]-d[k]*s+d[k+2]*c,d[k+3]*c+d[k+5]*s,d[k+4],-d[k+3]*s+d[k+5]*c,...d.slice(k+6,k+14));}}}
       // Narrow vertical embankments cannot stretch over another hairpin.
       for(const side of [-1,1])g.quad(point(a,side*5.58,-.12),point(b,side*5.58,-.12),point(b,side*5.58,-4),point(a,side*5.58,-4),track.theme==='autumn'?'#5a5142':'#35453c');
-      g.surface(point(a,-5.3),point(b,-5.3),point(b,5.3),point(a,5.3),TEXTURES.asphalt,[[0,a.s/5],[0,b.s/5],[2.65,b.s/5],[2.65,a.s/5]],[1.15,1.15,1.15,0]);
+      const zone=environmentZone(track.id,a.s/track.length),inside=environment.tunnels.some(t=>i>=t.first&&i<=t.last);
+      const shade=inside?0:zone==='forest'?.94:zone==='orchard'?.62:.21;
+      g.surface(point(a,-5.3),point(b,-5.3),point(b,5.3),point(a,5.3),TEXTURES.asphalt,[[0,a.s/5],[0,b.s/5],[2.65,b.s/5],[2.65,a.s/5]],[1.22,1.22,1.22,-shade]);
       strip(a,b,-5.55,-5.3,.015,'#737771');strip(a,b,5.3,5.55,.015,'#737771');
       strip(a,b,-4.9,-4.78,.025,'#d0d2bb');strip(a,b,4.78,4.9,.025,'#d0d2bb');
-      if(Math.floor(a.s/8)%3!==0){strip(a,b,-.11,-.03,.03,'#cb9c4d');strip(a,b,.03,.11,.03,'#cb9c4d');}
-      for(const side of [-1,1]) {
-        strip(a,b,side*5.65,side*5.68,.75,'#9aaba8');strip(a,b,side*5.65,side*5.68,.97,'#aeb7b0');
-        g.quad(point(a,side*5.68,.75),point(b,side*5.68,.75),point(b,side*5.68,.97),point(a,side*5.68,.97),'#a6b0a8');
-        if(i%Math.max(1,Math.round(32/track.step))===0){const p=point(a,side*5.68,.45);g.box(...p,.09,.9,.10,'#808c87');const q=point(a,side*5.62,.99);g.box(...q,.09,.10,.18,side<0?[.95,.18,.08,.12]:[.9,.88,.6,.12]);}
-      }
+      if(Math.abs(a.curve)>.005||zone==='coast'||inside)strip(a,b,-.085,.085,.03,'#eba13d');
+      else if(i%Math.round(12/track.step)===0)strip(a,b,-.075,.075,.03,'#e2dfcf');
+      dressRoad(track,g,environment,point,strip,a,b,i,zone,inside);
       const firstFar=farFoliage.data.length/14;
       environment.step(i,a,b);
       if(farFoliage.data.length/14>firstFar)farSpans.push({first:firstFar,count:farFoliage.data.length/14-firstFar,kind:'foliage-far',sector,baseY});
       layer('road');
-      if(i===Math.round(32/track.step)){for(const side of [-1,1]){const p=point(a,side*6.5,2.8);g.box(...p,.2,5.6,.2,'#747e83');}g.surface(point(a,-6.5,5.1),point(a,6.5,5.1),point(a,6.5,6.5),point(a,-6.5,6.5),TEXTURES.billboard_generic);}
-      if(i===(track.renderSegments?track.renderSegments-1:Math.floor(track.length/track.step)))for(let k=0;k<12;k++)strip(a,b,-5.2+k*.87,-5.2+(k+1)*.87,.04,k%2?'#d1d2bd':'#171f22');
+      if(i===segments-1)for(let k=0;k<12;k++)strip(a,b,-5.2+k*.87,-5.2+(k+1)*.87,.04,k%2?'#d1d2bd':'#171f22');
       if((i+1)%Math.max(1,Math.round(96/track.step))===0)endChunk();
+    }
+    if(arrival){
+      endChunk();baseY=arrival.origin.y;
+      buildFinishArea(g,environment,layer,point);
     }
     this.spectatorSpots=detailed?this.findSpectatorSpots(track,ground,roadIndex,environment):[];
     this.setLandmarkPreview(environment.landmarks);
@@ -730,7 +787,8 @@ export class Renderer {
     for(const value of farFoliage.data)g.data.push(value);
     farFoliage.data.length=0;
     for(const span of farSpans)spans.push({...span,first:farFirst+span.first});
-    const chunks=packScene(g.data,spans);
+    const packed=new Float32Array(g.data.length),chunks=packScene(g.data,spans,packed);
+    g.data=packed;
     this.scene=g.upload(gl);this.scene.chunks=chunks;
     this.scene.frontChunks=chunks.filter(chunk=>chunk.kind!=='foliage-far');
     this.scene.nearCount=chunks.find(chunk=>chunk.kind==='foliage-far')?.first??this.scene.count;
@@ -791,6 +849,11 @@ export class Renderer {
             return across*across+depth*depth<(prop.radius+.4)**2;
           }))continue;
           const corners=[[0,0],[-reach,-2.1],[-reach,1.4],[reach,-2.1],[reach,1.4]];
+          const footprint=[1,2,4,3].map(i=>{
+            const [a,b]=corners[i];
+            return [p.x+a*cos+b*sin,0,p.z-a*sin+b*cos];
+          });
+          if(!environment.mountains.polygonClear(footprint))continue;
           const heights=corners.map(([a,b])=>{
             const x=p.x+a*cos+b*sin,z=p.z-a*sin+b*cos;
             if(roadIndex.distance(x,z,15)<6.2)return NaN;
@@ -824,7 +887,7 @@ export class Renderer {
         return response.arrayBuffer();
       }).then(buffer=>{
         if(this.spectatorMeshes.get(name)!==entry)return;
-        const model=parseMenuModel(buffer,{assetUrl:url,worldScale:1});
+        const model=parseStaticSceneModel(buffer,{assetUrl:url,worldScale:1});
         const geometry=new Geometry();
         for(const batch of model.batches){
           const material=model.materials[batch.material]?.pbrMetallicRoughness;
@@ -884,7 +947,7 @@ export class Renderer {
       if(!stale)return;
       this.routeModels.get(stale).dispose();this.routeModels.delete(stale);
     }
-    const model=new MenuModel(this.gl,sceneryAssetUrl(nearest.pack,nearest.file),1,undefined,
+    const model=new StaticSceneModel(this.gl,sceneryAssetUrl(nearest.pack,nearest.file),1,undefined,
       {preserveHeight:true,omitGround:nearest.portal,background:true,textureLimit:this.environmentDetail===2?1024:512,textureRoot:sceneryModelRoot(nearest.pack)});
     model.detail=nearest.detail;
     this.routeLoading=model;
@@ -972,7 +1035,7 @@ export class Renderer {
         const assetUrl=sceneryModel(4,'puddle_'+suffix);
         const response=await fetch(assetUrl);
         if(!response.ok)throw Error('No se pudo cargar el charco');
-        return parseMenuModel(await response.arrayBuffer(),{assetUrl,worldScale:1});
+        return parseStaticSceneModel(await response.arrayBuffer(),{assetUrl,worldScale:1});
       }));
       this.puddleAssetRequest=request;
       request.then(shapes=>{if(this.puddleAssetRequest===request)this.puddleShapes=shapes;})
@@ -1235,7 +1298,7 @@ export class Renderer {
   render(race,mode,dt,options={}) {
     if(!this.track||!this.car)return;
     this.time+=dt;const gl=this.gl,u=this.uniforms,canvas=this.canvas;
-    this.showcaseActive=false;this.stats={drawCalls:0,vertices:0,chunks:0,totalChunks:0,mirrorPasses:0,landmarkDraws:0,foliageLodVerticesSaved:0};
+    this.stats={drawCalls:0,vertices:0,chunks:0,totalChunks:0,mirrorPasses:0,landmarkDraws:0,foliageLodVerticesSaved:0};
     const dpr=Math.min(window.devicePixelRatio||1,this.quality)*this.resolutionScale,w=Math.max(1,Math.round(canvas.clientWidth*dpr)),h=Math.max(1,Math.round(canvas.clientHeight*dpr));
     Object.assign(this.stats,{width:w,height:h,scale:this.resolutionScale});
     if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}gl.viewport(0,0,w,h);

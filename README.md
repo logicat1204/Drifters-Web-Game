@@ -1,10 +1,18 @@
-# TOUGE / AFTER HOURS
+# R-Dream
 
 Juego 3D de carreras de montaña para navegador inspirado en el ambiente y la conducción arcade de Initial D. Los modelos, circuitos y la música sintetizada se han creado para este proyecto. Los trazados son interpretaciones originales, no reproducciones exactas de los circuitos del arcade.
 
-## Jugar
+## Audio de motores V3
 
-También puedes [jugar en línea](https://drifters-web-game.onrender.com/).
+El audio reacciona a las RPM de la simulación, la carga del motor y la marcha. Los perfiles BAC Mono, Procar y 458 representan familias de sonido. Los RX-7 mantienen su banco rotativo. Las muestras de ralentí y los petardeos proceden de los bancos anteriores. Si falta un bucle nuevo, esa familia vuelve a su banco V2.
+
+Para ajustar las curvas de aceleración y retención, edita `js/engine-audio-v3.js`. Cada capa define la posición de mezcla en RPM, las revoluciones de referencia para el tono y la ganancia en dB. El audio de cabina y los reflejos de los túneles se mezclan en `js/driving-audio.js`.
+
+Los WAV preparados se incluyen en `assets/engines_v3`. Para regenerarlos desde el proyecto de Mark Oosting en `assets/temporal/engine-audio`, ejecuta `node scripts/prepare-engine-audio.mjs`. El portable omite el proyecto temporal. Se conserva su licencia MIT en `assets/engines_v3/LICENSE.txt`. Antes de distribuir las grabaciones, comprueba su procedencia y los permisos de uso.
+
+Para escuchar una prueba de aceleración, cambio de marcha, túnel, corte y retención, ejecuta `node tests/engine-preview.mjs` con Edge instalado. Genera `data/R-Dream-motores-v3.wav` con siete segundos por coche en el orden AE86, R32, R8 y RX-7.
+
+## Jugar
 
 1. Con **Node.js 24 o 26 LTS** instalado, abre **JUGAR.bat**. También puedes ejecutar `npm start` en esta carpeta.
 2. Entra en **http://127.0.0.1:4173**. Mantén la ventana del servidor abierta mientras juegas.
@@ -15,13 +23,23 @@ El servidor usa la biblioteca WebSocket `ws` y admite SQLite local o MongoDB Atl
 
 ## Portable de Windows
 
-Con las dependencias instaladas, `npm run build:windows` genera un ZIP en `release/`. Extrae la carpeta completa y abre `TOUGE After Hours.exe`. Para probar la ventana de escritorio desde el código usa `npm run desktop`.
+Abre `GENERAR_PORTABLE.bat` y escribe la versión para generar un ZIP en `release/`. Desde la terminal puedes ejecutar `npm run build:windows -- 1.0.1`. El número elegido identifica el ZIP y la aplicación empaquetada. La versión del proyecto se edita en `package.json`.
+
+El empaquetado incluye las cartas de `assets/cards/`, los cosméticos de `assets/shop/packs/` y la música de `songs/`. Añade los archivos al proyecto y vuelve a generar el ZIP. Conserva los identificadores de los artículos existentes para mantener las compras.
+
+Extrae la carpeta completa y abre `R-Dream.exe`. Para probar la ventana de escritorio desde el código usa `npm run desktop`.
+
+El empaquetado incrusta en el .exe varias resoluciones del icono de `assets/branding/r-dream.png`. Para cambiarlo, coloca ahí un PNG cuadrado con transparencia y vuelve a generar el portable. La guía para crear cosméticos está en [avatar_format](avatar_format/README.md).
 
 **Continuar con juego offline** abre o crea un perfil por nombre. El ejecutable conserva las partidas en SQLite dentro de la carpeta `TOUGE After Hours` de los datos de aplicación de Windows. Puedes actualizar el juego reemplazando la carpeta extraída. Conserva la carpeta de datos para mantener tus partidas.
 
 Desde **Vincular cuenta online**, inicia sesión con correo o crea tu cuenta. El juego guarda en SQLite primero y respalda las partidas vinculadas en segundo plano. Al iniciar sesión en otro equipo, puede recuperar el respaldo. Si hay cambios distintos en dos equipos, el juego pide elegir una versión y archiva la otra localmente. Los récords verificados y la economía online se gestionan en el servidor.
 
-El ejecutable requiere que el servidor online ejecute esta versión para usar `/api/cloud-save`. Configura Atlas en el servidor siguiendo la [guía de MongoDB](docs/MONGODB-ATLAS.md). La app usa el sitio de Render del proyecto por defecto. Para probar otro despliegue HTTPS configura `TOUGE_ONLINE_URL` al arrancar el ejecutable.
+La **edición offline** usa perfiles locales, ofrece español e inglés y muestra Online como «Próximamente…». Empaquétala con `npm run build:windows:offline`. La [guía de la edición offline](docs/EDICION-OFFLINE.md) explica cómo añadir las imágenes localizadas.
+
+La edición híbrida usa la misma partida SQLite en todos los modos. Inicia sesión desde **Cuenta online** para habilitar las salas y el respaldo. Los resultados y recompensas verificados del multijugador se incorporan a SQLite y quedan incluidos en el respaldo. En Ranked, las preparaciones competitivas se validan en el servidor.
+
+Publica el servidor Node en un alojamiento con HTTPS y WebSocket y configura Atlas siguiendo la [guía de MongoDB](docs/MONGODB-ATLAS.md). Escribe su origen HTTPS en `servidor-online.json` junto al ejecutable. Para incluir esa dirección desde el empaquetado, define `TOUGE_ONLINE_URL` o crea ese archivo en la raíz del proyecto.
 
 ## Tu licencia de piloto
 
@@ -33,7 +51,7 @@ La pestaña **RÉCORDS** de la licencia muestra tus puntos de conducción, estad
 
 SQLite se crea por defecto en `data/touge.sqlite`, o en la ruta indicada por `DATA_DIR` / `DB_PATH`, y está excluida de Git. Para cambiar a Atlas, sigue la [guía de migración de la base de datos](docs/MONGODB-ATLAS.md).
 
-Detalles de almacenamiento, sesiones, copias y Render: [docs/ACCOUNTS-DEPLOY.md](docs/ACCOUNTS-DEPLOY.md). Plantilla, capas PNG/SVG y guía para nuevos cosméticos: [docs/AVATAR-ASSETS.md](docs/AVATAR-ASSETS.md).
+Detalles de almacenamiento, sesiones, copias y despliegue: [docs/ACCOUNTS-DEPLOY.md](docs/ACCOUNTS-DEPLOY.md). Plantilla, capas PNG/SVG y guía para nuevos cosméticos: [docs/AVATAR-ASSETS.md](docs/AVATAR-ASSETS.md).
 
 ## Multijugador online
 
@@ -61,7 +79,7 @@ $env:PUBLIC_URL='https://tu-dominio.example'
 npm start
 ```
 
-En Render se detecta automáticamente la URL HTTPS del servicio; PUBLIC_URL solo es necesario para indicar un dominio propio o una dirección preferida. Al abrirlo por HTTPS, el cliente usa **wss://** automáticamente y el botón Copiar genera invitaciones con PUBLIC_URL. En HTTP local se usa **ws://**. Si no hay permiso para el portapapeles, Copiar selecciona el enlace e indica pulsar Ctrl+C. Los invitados necesitan llegar al mismo servidor: compartir solo un código entre servidores distintos no conecta sus salas. Las salas viven en memoria; reiniciar el servidor las cierra.
+En el servidor online, configura PUBLIC_URL con el origen HTTPS público. Al abrirlo por HTTPS, el cliente usa **wss://** automáticamente y el botón Copiar genera invitaciones con PUBLIC_URL. En HTTP local se usa **ws://**. Si no hay permiso para el portapapeles, Copiar selecciona el enlace e indica pulsar Ctrl+C. Los invitados necesitan llegar al mismo servidor: compartir solo un código entre servidores distintos no conecta sus salas. Las salas viven en memoria; reiniciar el servidor las cierra.
 
 Implementación WebSocket con [ws](https://github.com/websockets/ws), con límite de mensajes y tamaño, comprobación de origen, latidos y cierre de conexiones lentas. Los clientes no pueden enviar posiciones ni asignarse resultados; iniciar, configurar y abrir revancha se valida también en el servidor.
 
@@ -74,6 +92,16 @@ Formatos reconocidos: MP3, OGG, WAV, M4A, AAC, FLAC, OPUS y WEBM. La reproducci�
 Incluye **Midnight Transmission**, una composición eurobeat original sintetizada en tiempo real, y la opción de escuchar solo el motor. Puedes preescuchar canciones antes de correr, ajustar el volumen y silenciar con M. El audio comienza después de una interacción para respetar la política del navegador.
 
 ## Controles
+
+En los menús, usa las flechas para moverte y **Enter** para confirmar. **Tab** avanza al siguiente control y **Mayús + Tab** retrocede. En campos de texto y listas desplegables las flechas conservan su función habitual. Puedes alternar entre teclado y ratón en cualquier momento.
+
+En el ejecutable de Windows, **F11** y **Alt + Enter** alternan entre ventana y pantalla completa. **Esc** vuelve atrás en los menús y, con la configuración predeterminada, pausa o reanuda la carrera sin cambiar la pantalla. Al jugar en la web, el navegador puede reservar Esc para salir de pantalla completa.
+
+En **Campaña**, cambia de región o de etapa desbloqueada con **Q / E**. Usa las flechas para elegir el evento y pulsa **Enter** para ver la ficha. En la ficha, **Q / E** alternan entre la canción predeterminada y las de tu lista de campaña. Si la lista está vacía, puedes explorar la biblioteca de carreras.
+
+En **Time Attack**, pulsa **Enter** sobre una pista. Usa **↑ / ↓** para elegir hora, clima o música y **← / →** para cambiar el valor. **Q / E** cambian directamente la música. En ambos modos, confirma la ficha con **Enter** o cancela los ajustes con **Esc**.
+
+En **Salir**, elige **Volver al título**, **Salir del juego** o **Seguir aquí**.
 
 | Acción | Teclado | Mando estándar |
 | --- | --- | --- |

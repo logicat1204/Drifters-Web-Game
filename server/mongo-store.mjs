@@ -1,9 +1,8 @@
-import {classicAvatar} from '../js/avatar.mjs';
-import {defaultAvatar3D} from '../js/avatar-3d.mjs';
-import {avatarPortraitUpdate,avatarPortraitKey,defaultAvatarPortrait} from './avatar-portraits.mjs';
+import {defaultStudioAvatar,studioAvatarForProfile} from '../js/studio-avatar.mjs';
+import {STUDIO_SHOP} from '../js/studio-shop.mjs';
 import {randomBytes,randomUUID,timingSafeEqual} from 'node:crypto';
 import {ALL_CARS,HANDLING_VERSION} from '../js/sim.mjs';
-import {COSMETICS,defaultAvatar,DEFAULT_AVATAR,avatarInventory,animeAvatar} from '../js/avatar.mjs';
+import {COSMETICS,avatarInventory} from '../js/avatar.mjs';
 import {campaignStage} from '../js/campaign.mjs';
 import {campaignEvent,campaignFocusUnlocks} from '../js/campaign-events.mjs';
 import {UPGRADES,VEHICLE_PARTS,stockBuild,validateBuild} from '../js/tuning.mjs';
@@ -29,7 +28,7 @@ export function pilotView(pilot){
   }]));
   return {
     id:pilot._id,username:pilot.username,hasEmail:!!pilot.email,licenseBackground:p.license_background??null,createdAt:pilot.created_at,displayName:p.display_name,focusType:p.focus_type,
-    avatar:classicAvatar(p.avatar),avatarPortraitKey:p.avatar_portrait_key||null,avatarPortraitReady:!!p.avatar_portrait_key,portraitMode:p.portrait_mode,portraitUrl:portraitUrl(pilot._id,p.photo_version),photoVersion:p.photo_version,
+    avatar:studioAvatarForProfile(p.avatar),portraitMode:p.portrait_mode,portraitUrl:portraitUrl(pilot._id,p.photo_version),photoVersion:p.photo_version,
     hasPhoto:p.has_photo,defaultCar:p.default_car,arcadeStage:p.arcade_stage,onboarded:!!p.onboarded,garage,coins:pilot.balance,
     cars:pilot.cars.map(row=>row.car_id),cosmetics:avatarInventory(pilot.inventory.map(row=>row.item_id)),music:pilot.music.map(row=>row.song_id),
     chapterStories:pilot.stories.map(row=>row.chapter_id+':'+row.phase),campaignChests:pilot.chests||[],focusUnlocked:campaignFocusUnlocks(pilot.campaign.map(row=>row.level_id),pilot.chests||[]),
@@ -61,7 +60,7 @@ export class MongoStore {
     name=username(name);password(pass);
     const now=this.now(),salt=randomBytes(16).toString('hex'),hash=await derivePassword(pass,salt);
     const pilot={_id:randomUUID(),username:name,username_key:name.toLowerCase(),password_hash:hash.toString('hex'),salt,created_at:now,
-      profile:{display_name:name,avatar:defaultAvatar('male'),photo_version:0,portrait_mode:'avatar',has_photo:false,default_car:'ae86',arcade_stage:0,onboarded:0,focus_type:'balance'},
+      profile:{display_name:name,avatar:defaultStudioAvatar('male'),photo_version:0,portrait_mode:'avatar',has_photo:false,default_car:'ae86',arcade_stage:0,onboarded:0,focus_type:'balance'},
       balance:0,inventory:COSMETICS.filter(item=>item.starter).map(item=>({item_id:item.id,acquired_at:now})),
       cars:[],builds:[],parts:[],music:[],stories:[],campaign:[]};
     if(email!==null)pilot.email=email;
@@ -121,8 +120,8 @@ export class MongoStore {
   async updateProfile(id,data){
     return this.transaction(async session=>{
       const pilot=await this.pilot(id,session);
-      const {displayName,car,grantStarter,selectedFocus,stage,avatar,mode,onboarded,licenseBackground,avatarImage}=profileUpdate(pilotView(pilot),data);
-      const fields={...(avatarImage?{avatar_portrait:avatarImage.bytes,avatar_portrait_key:avatarImage.key}:{}),display_name:displayName,default_car:car,focus_type:selectedFocus,arcade_stage:stage,avatar,portrait_mode:mode,license_background:licenseBackground,onboarded:Number(onboarded),photo_version:pilot.profile.photo_version+1};
+      const {displayName,car,grantStarter,selectedFocus,stage,avatar,mode,onboarded,licenseBackground}=profileUpdate(pilotView(pilot),data);
+      const fields={display_name:displayName,default_car:car,focus_type:selectedFocus,arcade_stage:stage,avatar,portrait_mode:mode,license_background:licenseBackground,onboarded:Number(onboarded),photo_version:pilot.profile.photo_version+1};
       const update={$set:Object.fromEntries(Object.entries(fields).map(([key,value])=>['profile.'+key,value]))};
       if(grantStarter){
         const starter={car_id:car,acquired_at:this.now()};
@@ -145,8 +144,7 @@ export class MongoStore {
     const row=await this.pilots.findOne({_id:id},{projection:{profile:1}}),p=row?.profile;
     if(!p)return null;
     if(p.portrait_mode==='photo'&&p.photo)return {bytes:p.photo,mime:p.photo_mime};
-    if(false)return {bytes:p.avatar_portrait?(Buffer.isBuffer(p.avatar_portrait)?p.avatar_portrait:Buffer.from(p.avatar_portrait.buffer)):defaultAvatarPortrait(p.avatar.base),mime:'image/png'};
-    return {bytes:Buffer.from(avatarSvg(classicAvatar(p.avatar),transparent)),mime:'image/svg+xml'};
+    return {bytes:Buffer.from(avatarSvg(studioAvatarForProfile(p.avatar),transparent)),mime:'image/svg+xml'};
   }
   async markChapterStory(id,chapter,phase){
     return this.transaction(async session=>{
@@ -174,7 +172,7 @@ export class MongoStore {
     });
   }
   buy(id,kind,key){
-    const item=kind==='car'?shopCars.find(c=>c.id===key):kind==='cosmetic'?COSMETICS.find(c=>c.id===key):null;
+    const item=kind==='car'?shopCars.find(c=>c.id===key):kind==='cosmetic'?STUDIO_SHOP.find(c=>c.id===key)||COSMETICS.find(c=>c.id===key):null;
     if(!item||item.availableForSale===false||!Number.isInteger(item.price)||item.price<=0)throw Error('Artículo de tienda inválido.');
     const [list,field]=kind==='car'?['cars','car_id']:['inventory','item_id'];
     return this.buyItem(id,kind,key,item.price,list,field,item);
@@ -208,7 +206,7 @@ export class MongoStore {
       const reward=seasonAward(row.rank,rows.length);
       try{
         await this.transaction(async session=>{
-          await this.ledger.insertOne({_id:key,user_id:id,delta:reward.coins,reason:'ranked-season',run_id:period+':'+id,created_at:this.now()},{session});
+          await this.ledger.insertOne({_id:key,user_id:id,delta:reward.coins,keys:reward.keys,reason:'ranked-season',run_id:period+':'+id,created_at:this.now()},{session});
           await this.pilots.updateOne({_id:id},{$inc:{balance:reward.coins,golden_keys:reward.keys}},{session});
         });
         rewards.push({season:period,...reward});
@@ -221,6 +219,19 @@ export class MongoStore {
     return standings(await this.matches.find({season},{projection:{finishedAt:1,results:1}}).toArray());
   }
   async goldenKeys(id){return (await this.pilot(id)).golden_keys||0;}
+  async onlineProgress(id){
+    const [runs,awards]=await Promise.all([
+      this.runs.find({user_id:id,source:'online'}).sort({created_at:1,_id:1}).toArray(),
+      this.ledger.find({user_id:id,reason:{$in:['online','online-direct','ranked','ranked-season']}},{projection:{delta:1,reason:1,run_id:1,keys:1}}).sort({created_at:1,_id:1}).toArray()
+    ]);
+    return {runs:runs.map(({_id,...run})=>({id:_id,...run})),awards:await Promise.all(awards.map(async({_id,...award})=>{
+      if(award.reason==='ranked-season'&&award.keys===undefined){
+        const rows=await this.rankedRows(Number(award.run_id.split(':')[0])),pilot=rows.find(row=>row.userId===id);
+        award.keys=pilot?seasonAward(pilot.rank,rows.length).keys:0;
+      }
+      return {id:_id,...award};
+    }))};
+  }
   async setFavoriteCard(id,card){
     const result=await this.pilots.updateOne({_id:id,...(card===null?{}:{'cards.id':card})},{$set:{favorite_card:card}});
     if(!result.matchedCount)throw Error('Esta carta todavía no está en tu colección.');
@@ -277,6 +288,7 @@ export class MongoStore {
     return this.purchase(id,{id:`buy:${id}:${kind}:${key}`,reason:(currency==='golden-keys'?'golden-keys:':'')+`${kind}:${key}`,price,currency},pilot=>{
       if(kind==='car'&&!pilot.profile.onboarded)throw Error('Completa tu licencia y elige tu coche inicial.');
       if(owned(pilot[list],field,key))return null;
+      if(item?.studio&&!item.bases.includes(studioAvatarForProfile(pilot.profile.avatar).base))throw Object.assign(Error('Esta prenda no está disponible para tu avatar.'),{status:409});
       if(kind==='car'&&item.era==='mf-ghost')assertShopEra(item,pilot.campaign.map(row=>row.level_id));
       return {[list]:[...pilot[list],{[field]:key,acquired_at:this.now()}]};
     });

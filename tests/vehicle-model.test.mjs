@@ -1,7 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createHash} from 'node:crypto';
 import {parseVehicleModel,vehicleWheelMatrix,vehiclePopupMatrix,VehicleModels} from '../js/vehicle-model.mjs';
 const source=readFileSync(new URL('../assets/cars/original/ae86.glb',import.meta.url)),buffer=()=>source.buffer.slice(source.byteOffset,source.byteOffset+source.byteLength),model=()=>parseVehicleModel(buffer());
 const identity=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1];
@@ -15,8 +14,6 @@ test('original AE86 has finite lit UV geometry, separate variants, pivots and a 
  for(let i=0;i<m.parts[0].hood.data.length;i+=14)assert.ok(m.parts[0].hood.data[i+4]>.95,'bonnet normals face the sky');
  const body=m.parts[0].body.data,min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];for(let i=0;i<body.length;i+=14)for(let j=0;j<3;j++){min[j]=Math.min(min[j],body[i+j]);max[j]=Math.max(max[j],body[i+j]);}
  assert.ok(max[2]-min[2]>4.2&&max[2]-min[2]<4.5);assert.ok(max[0]-min[0]>1.625&&max[0]-min[0]<2);
- // The exhibition download is independent of this authored asset.
- const imported=readFileSync(new URL('../assets/cars/1985_toyota_sprinter_trueno_ae86_project_d.glb',import.meta.url));assert.equal(createHash('sha256').update(imported).digest('hex'),'0006cf7f95086efee95a5a0a175ddcc0844b730eb6237228692e0bcfbf2bd86f');
 });
 test('wheel travel and steering rotate about their hubs; popup motion keeps each hinge fixed',()=>{
  const rest=vehicleWheelMatrix(identity,1,true,0,0),moving=vehicleWheelMatrix(identity,1,true,3,.7);assert.deepEqual([...rest.slice(12,15)],[...moving.slice(12,15)]);assert.notDeepEqual([...rest.slice(0,12)],[...moving.slice(0,12)]);assert.ok(Math.abs(rest[14]-1.17)<.00001);

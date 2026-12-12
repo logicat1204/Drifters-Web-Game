@@ -1,5 +1,6 @@
+import {t} from './i18n.js';
 import {CAMPAIGN_LEVELS,DRIVER_STYLES,CAMPAIGN_SEASONS,seasonStageId,campaignReward,campaignConditions} from './campaign.mjs';
-import {defaultAvatar,avatarWithItem,installCosmetics} from './avatar.mjs';
+import {avatarWithItem} from './avatar.mjs';
 import {decorateCampaignMap} from './campaign-map.js';
 import {campaignNodeIcon,renderRegionPaths} from './campaign-region-map.js';
 import {canViewStory,chestAvailable,eventAvailable,eventCleared,worldSeasonAvailable} from './campaign-events.mjs';
@@ -16,7 +17,7 @@ const targetDuration=seconds=>{
 const portrait=(src,alt,cls)=>{const img=node('img',cls);img.src=src;img.alt=alt;img.loading='lazy';return img;};
 export class ProgressionClient {
   constructor(account,callbacks){
-    this.account=account;this.callbacks=callbacks;this.user=account.user;this.season='dry';this.chapter=null;this.selected=null;this.category='car';this.base='male';this.comicOpen=false;this.musicSelections={};
+    this.account=account;this.callbacks=callbacks;this.user=account.user;this.season='dry';this.chapter=null;this.selected=null;this.category='car';this.comicOpen=false;this.musicSelections={};
     document.querySelectorAll('[data-shop-category]').forEach(button=>button.onclick=()=>{this.category=button.dataset.shopCategory;this.item=null;this.renderShop();});
     for(const button of document.querySelectorAll('[data-shop-section]'))button.onclick=()=>this.selectShopSection(button.dataset.shopSection);
     for(const button of document.querySelectorAll('[data-dealer-era]'))button.onclick=()=>{
@@ -26,13 +27,29 @@ export class ProgressionClient {
     $('dealer-prev')?.addEventListener('click',()=>this.stepDealer(-1));
     $('dealer-next')?.addEventListener('click',()=>this.stepDealer(1));
     $('campaign-ngplus-dialog')?.addEventListener('close',event=>{if(event.currentTarget.returnValue==='start')this.setCampaignCycle('ngplus');});
+    $('campaign').addEventListener('keydown',event=>{
+      if(this.comicOpen||event.defaultPrevented||event.altKey||event.ctrlKey||event.metaKey||event.isComposing||
+         event.target.matches('select,textarea,input')||!['q','e'].includes(event.key.toLowerCase()))return;
+      event.preventDefault();
+      if(event.repeat)return;
+      const delta=event.key.toLowerCase()==='q'?-1:1;
+      if(this.view==='worlds'){
+        this.cycleTabs('campaign-world-list',delta,false);
+      }else if(this.view==='world-map'){
+        if(event.target.closest('#campaign-map-seasons'))this.cycleTabs('campaign-map-seasons',delta);
+        else if($('campaign-map-regions').children.length){
+          this.cycleTabs('campaign-map-regions',delta);
+          $('campaign-map-destinations').querySelector('.selected')?.focus({preventScroll:true});
+        }else this.cycleTabs('campaign-map-destinations',delta,false);
+      }else if(this.view==='region')this.cycleTabs('chapter-tabs',delta);
+    });
     $('comic-cancel').onclick=()=>this.closeComic();$('comic-next').onclick=()=>this.nextComic();
     $('comic-prev').onclick=()=>{if(this.page>0){this.page--;this.renderComic();}};
     $('comic-zoom').onclick=()=>{const zoom=$('comic-reader').classList.toggle('zoomed');$('comic-zoom').textContent=zoom?'AJUSTAR':'AMPLIAR';};
     window.addEventListener('keydown',event=>{if(!this.comicOpen)return;if(event.key==='Escape'){event.preventDefault();event.stopImmediatePropagation();this.closeComic();}if(['ArrowLeft','ArrowRight'].includes(event.key)){event.preventDefault();event.stopImmediatePropagation();if(event.key==='ArrowRight')this.nextComic();else $('comic-prev').click();}if(event.key==='Tab'){const buttons=[$('comic-zoom'),$('comic-cancel'),$('comic-prev'),$('comic-next')].filter(b=>!b.disabled);if(event.shiftKey&&document.activeElement===buttons[0]){event.preventDefault();buttons.at(-1).focus();}else if(!event.shiftKey&&document.activeElement===buttons.at(-1)){event.preventDefault();buttons[0].focus();}}},true);
   }
   setUser(user){if(user&&this.user?.id!==user.id){this.season='dry';this.chapter=this.selected=this.world=this.destination=this.view=null;if(this.rootCatalog)this.catalog=this.rootCatalog.seasons?.[0]||this.rootCatalog;}this.user=user;if(!user)return;if(this.musicUser!==user.id){this.musicUser=user.id;try{this.musicSelections=JSON.parse(localStorage.getItem('touge-campaign-songs:'+user.id)||'{}')||{};}catch{this.musicSelections={};}}$('menu-coins').textContent=user.coins.toLocaleString();if(this.catalog)this.renderCampaign();if(this.shop)this.renderShop();}
-  async load(){if(this.loading)return this.loading;this.loading=Promise.all([this.account.request('/api/campaign'),this.account.request('/api/shop')]).then(([catalog,shop])=>{this.rootCatalog=catalog;this.catalog=catalog.seasons?.find(s=>s.id===this.season)||catalog;this.shop=shop;this.user=catalog.user;installCosmetics(shop.cosmetics.filter(i=>i.pack));}).finally(()=>{this.loading=null;});return this.loading;}
+  async load(){if(this.loading)return this.loading;this.loading=Promise.all([this.account.request('/api/campaign'),this.account.request('/api/shop')]).then(([catalog,shop])=>{this.rootCatalog=catalog;this.catalog=catalog.seasons?.find(s=>s.id===this.season)||catalog;this.shop=shop;this.user=catalog.user;}).finally(()=>{this.loading=null;});return this.loading;}
   selectSeason(id){
     if(!worldSeasonAvailable(id,this.cleared()))return;
     this.season=id;this.catalog=this.rootCatalog.seasons.find(s=>s.id===id);
@@ -40,8 +57,25 @@ export class ProgressionClient {
     $('campaign-map-seasons').querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
   }
   cleared(){return (this.user?.campaign||[]).map(stage=>stage.id);}
+  cycleTabs(id,delta,activate=true){
+    const buttons=[...$(id).querySelectorAll('button:not(:disabled)')];
+    if(!buttons.length)return;
+    let current=buttons.indexOf(document.activeElement);
+    if(current<0)current=Math.max(0,buttons.findIndex(button=>button.getAttribute('aria-pressed')==='true'));
+    const tab=buttons[(current+delta+buttons.length)%buttons.length];
+    if(activate){if(tab.getAttribute('aria-pressed')!=='true')tab.click();}
+    else tab.focus();
+  }
   controller(buttons,old){
     const pressed=i=>buttons[i]&&!old[i];
+    if($('race-brief').open){
+      if(pressed(1))$('race-brief').close();
+      else if(pressed(0))$('brief-go').click();
+      else for(const [i,key] of [[12,'ArrowUp'],[13,'ArrowDown'],[14,'ArrowLeft'],[15,'ArrowRight'],[4,'q'],[5,'e']]){
+        if(pressed(i))$('brief-go').dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
+      }
+      return;
+    }
     if(this.comicOpen){if(pressed(0)||pressed(15))this.nextComic();if(pressed(14))$('comic-prev').click();if(pressed(1))this.closeComic();return;}
     const focus=[...$('campaign').querySelectorAll('button')].filter(b=>!b.disabled&&b.getClientRects().length),index=Math.max(0,focus.indexOf(document.activeElement));
     const map=document.activeElement.closest('#campaign-stages,#campaign-map-destinations');
@@ -126,9 +160,27 @@ export class ProgressionClient {
       const button=node('button',c.id===chapter.id?'selected':'');button.dataset.chapter=c.id;
       button.classList.toggle('chapter-locked',!eventAvailable(events[0],cleared));button.classList.toggle('chapter-cleared',done===events.length);
       button.setAttribute('aria-pressed',String(c.id===chapter.id));button.append(node('small','',String(i+1).padStart(2,'0')),node('span','',c.name));
-      button.onclick=()=>{this.destination=c.id;this.renderWorldMap();nav.querySelector('.selected')?.focus({preventScroll:true});};return button;
+      button.onfocus=()=>{
+        if(this.destination===c.id)return;
+        this.destination=c.id;
+        for(const other of nav.querySelectorAll('button')){
+          other.classList.toggle('selected',other===button);
+          other.setAttribute('aria-pressed',String(other===button));
+        }
+        nav.dataset.destination=c.id;
+        this.destinationDetail(c);
+      };
+      button.onclick=event=>{
+        button.focus({preventScroll:true});
+        if(event.detail===0)$('campaign-travel').click();
+      };
+      return button;
     }));
     decorateCampaignMap(nav,chapter.id,chapters.map(c=>({...c,map:WORLD_DESTINATIONS[c.id]})),this.rootCatalog.worldMedia?.[this.world.id]?.map);
+    this.destinationDetail(chapter);
+  }
+  destinationDetail(chapter){
+    const cleared=this.cleared();
     const detail=$('campaign-destination'),copy=node('div','campaign-detail-copy');
     const milestones=this.catalog.stages.filter(stage=>stage.chapter===chapter.id);
     const wins=milestones.filter(stage=>eventCleared(stage,cleared)).length;
@@ -139,10 +191,14 @@ export class ProgressionClient {
     detail.replaceChildren(portrait(cover,'','campaign-hero'),copy);
   }
   travel(chapter){
+    if(!this.chapterEligible(chapter,'start'))return;
+    if(this.world.id==='initial-d')this.region=INITIAL_D_REGIONS.findIndex(group=>group.ids.includes(chapter.id));
+    this.destination=chapter.id;
     const cleared=this.cleared(),events=this.catalog.stages.filter(s=>s.chapter===chapter.id);
     this.chapter=chapter.id;this.selected=(events.find(s=>!eventCleared(s,cleared)&&eventAvailable(s,cleared))||events[0]).id;
     this.campaignView('region');this.renderCampaign();
     $('campaign').scrollTop=0;
+    $('campaign-stages').querySelector('.selected')?.focus({preventScroll:true});
     const chapterStart=()=>{if(!this.maybeChapterStory('start'))$('campaign-stages').querySelector('.selected')?.focus({preventScroll:true});};
     if(!this.maybeWorldStory('start',chapterStart))chapterStart();
   }
@@ -169,6 +225,17 @@ export class ProgressionClient {
     const cleared=this.cleared(),chapter=this.catalog.chapters.find(c=>c.id===this.chapter);
     const events=this.catalog.stages.filter(s=>s.chapter===chapter.id);
     const complete=events.every(s=>eventCleared(s,cleared));
+    const tabs=$('chapter-tabs');
+    tabs.replaceChildren(...this.worldChapters().map(c=>{
+      const tab=node('button','',c.name);
+      tab.type='button';tab.dataset.destination=c.id;
+      tab.disabled=!this.chapterEligible(c,'start');
+      tab.setAttribute('aria-pressed',String(c.id===chapter.id));
+      tab.onclick=()=>{if(c.id!==this.chapter)this.travel(c);else $('campaign-stages').querySelector('.selected')?.focus();};
+      return tab;
+    }));
+    const activeTab=tabs.querySelector('[aria-pressed=true]');
+    if(activeTab)tabs.scrollLeft=activeTab.offsetLeft-(tabs.clientWidth-activeTab.offsetWidth)/2;
     $('campaign-counter').textContent=events.filter(s=>eventCleared(s,cleared)).length+' / '+events.length+' EVENTOS';
     $('campaign-coins').textContent='◈ '+this.user.coins.toLocaleString();
     $('campaign-title').textContent=chapter.name;
@@ -194,12 +261,32 @@ export class ProgressionClient {
       const info=node('div');info.append(node('b','',event.kind==='duel'?event.short:type));
       button.setAttribute('aria-label',(event.kind==='duel'?event.name:type)+' · '+(done?'Completado':available?'Disponible':'Bloqueado'));
       button.append(icon,info);
-      button.onclick=()=>{this.selected=event.id;this.renderCampaign();list.querySelector('.selected')?.focus({preventScroll:true});if(window.matchMedia('(max-width:760px)').matches)$('campaign-detail').scrollIntoView({block:'start'});};
+      button.onfocus=()=>{
+        if(this.selected===event.id)return;
+        this.selected=event.id;
+        for(const other of list.querySelectorAll('[data-stage]')){
+          other.classList.toggle('selected',other===button);
+          other.setAttribute('aria-pressed',String(other===button));
+        }
+        this.renderEvent(event);
+      };
+      button.onclick=()=>{
+        button.focus({preventScroll:true});
+        if(event.kind==='chest'){
+          if($('campaign-chest-open').disabled)$('campaign-detail').scrollIntoView({block:'nearest'});
+          else $('campaign-chest-open').focus();
+        }else if(!$('campaign-start').disabled)this.callbacks.brief(event);
+        else $('campaign-detail').scrollIntoView({block:'nearest'});
+      };
       list.append(button);
     }
     renderRegionPaths(list,chapter,events,chest);
     const stage=events.find(item=>item.id===this.selected)||(chest&&chest.id===this.selected?chest:events[0]);
     this.selected=stage.id;
+    this.renderEvent(stage);
+  }
+  renderEvent(stage){
+    const cleared=this.cleared();
     const detail=$('campaign-detail');detail.replaceChildren();
     detail.classList.toggle('boss-detail',!!stage.signature);
     if(stage.kind==='chest'){$('campaign-conditions').textContent='PREMIO DE CAMPAÑA';this.renderChest(stage);return;}
@@ -256,7 +343,8 @@ export class ProgressionClient {
   songChoices(stage){
     const library=this.library(),first=(stage.media.music||[])[0]||library.find(s=>s.id==='synth')||{id:'none',name:'Solo el motor'};
     const personal=Array.isArray(this.musicSelections.playlist)?this.musicSelections.playlist:[];
-    return [first,...personal.slice(0,7).map(id=>library.find(song=>song.id===id)).filter(song=>song&&song.id!==first.id)];
+    const playlist=personal.slice(0,7).map(id=>library.find(song=>song.id===id)).filter(Boolean);
+    return [first,...(playlist.length?playlist:library).filter(song=>song.id!==first.id)];
   }
   musicFor(stage){const choices=this.songChoices(stage);return choices.find(song=>song.id===this.musicSelections[stage.id])||choices[0];}
   saveMusic(){try{localStorage.setItem('touge-campaign-songs:'+this.user.id,JSON.stringify(this.musicSelections));}catch{}}
@@ -393,7 +481,7 @@ export class ProgressionClient {
     if(focused)selected.focus({preventScroll:true});
     if(selected.getClientRects().length)grid.scrollLeft=selected.offsetLeft-(grid.clientWidth-selected.offsetWidth)/2;
     const style=car.profile==='agile'?'Skiller':car.profile==='power'?'Grip':'Balance';
-    $('dealer-name').replaceChildren(node('small','eyebrow',car.brand+' / '+car.year),node('h2','',car.code),node('p','',car.name),node('p','dealer-description',style+' · '+car.label));
+    $('dealer-name').replaceChildren(node('small','eyebrow',car.brand+' / '+car.year),node('h2','',car.code),node('p','',car.name),node('p','dealer-description',style+' · '+t(car.label)));
     const stats=$('dealer-stats'),owned=this.owns(car);
     stats.replaceChildren(node('small','eyebrow','PRESTACIONES DE SERIE'));
     for(const [label,value] of [['Potencia',car.power+' CV'],['Peso',car.weight+' kg'],['Tracción',car.drive],['Velocidad máxima',Math.round(car.max*3.6)+' km/h'],['Categoría',car.competitionTier||1]]){
@@ -403,24 +491,26 @@ export class ProgressionClient {
     stats.append(node('b','shop-detail-price',owned?'✓ EN TU GARAJE':'◈ '+car.price.toLocaleString()),this.shopButton(car));
     if($('shop').getClientRects().length)this.callbacks.preview(car);
   }
-  items(){return this.category==='music'?(this.shop?.songs||[]):(this.shop?.cosmetics||[]).filter(c=>
-    (this.category==='ranked'?c.currency==='golden-keys':c.currency!=='golden-keys'&&c.slot===this.category)&&
-    c.bases.includes(this.base)&&(c.availableForSale!==false||this.user.cosmetics.includes(c.id))).map(c=>({...c,kind:'cosmetic'}));}
+  items(){
+    if(this.category==='music')return this.shop?.songs||[];
+    return (this.shop?.cosmetics||[]).filter(item=>item.bases.includes(this.user.avatar.base))
+      .map(item=>({...item,kind:'cosmetic'}));
+  }
   owns(item){return item.kind==='car'?this.user.cars.includes(item.id):item.kind==='music'?(this.user.music||[]).includes(item.id):this.user.cosmetics.includes(item.id);}
-  preview(item){const base=item.bases[0],avatar=avatarWithItem(this.user.avatar,item);return item.avatar3d?(item.preview||'/assets/avatars/3d/default-'+base+'.png'):'/api/avatar/preview?'+new URLSearchParams(avatar);}
+  preview(item){return this.account.portraitPreview(avatarWithItem(this.user.avatar,item));}
   renderShop(){
     if(!this.shop||!this.user)return;
     $('shop-coins').textContent='◈ '+this.user.coins.toLocaleString();
     if(this.shopSection==='dealer'){this.renderDealer();return;}
     if(this.shopSection!=='goods')return;
-    this.base=this.user.avatar.base;
-    $('shop-base-label').textContent=this.category==='ranked'?'LLAVES DORADAS · '+(this.shop.goldenKeys||0):this.category==='music'?'':this.base==='female'?'COLECCIÓN MUJER':'COLECCIÓN HOMBRE';
+    const collection=t(this.user.avatar.base==='female'?'COLECCIÓN MUJER':'COLECCIÓN HOMBRE');
+    $('shop-base-label').textContent=this.category==='music'?'':collection;
     for(const button of document.querySelectorAll('[data-shop-category]'))button.setAttribute('aria-selected',String(button.dataset.shopCategory===this.category));
     const items=this.items();if(!items.some(item=>item.id===this.item))this.item=items[0]?.id;const grid=$('shop-items');grid.replaceChildren();
     for(const item of items){const button=node('button','shop-item'+(this.item===item.id?' selected':''));button.dataset.item=item.id;button.dataset.slot=item.slot||item.kind;
       const music=item.kind==='music',legendary=item.rarity==='legendary';
       button.append(music?node('div','shop-song-art'):portrait(this.preview(item),item.name));
-      const rarity=music?'MÚSICA / '+item.author:legendary?'LEGENDARIO':this.base==='male'?'COLECCIÓN HOMBRE':'COLECCIÓN MUJER';
+      const rarity=music?'MÚSICA / '+item.author:legendary?'LEGENDARIO':collection;
       button.append(node('small',legendary?'legendary':'',rarity),node('b','',item.name),node('span','shop-price',this.owns(item)?'✓ EN TU COLECCIÓN':this.shopPrice(item)));
       button.onclick=()=>{
         this.item=item.id;this.renderShop();
@@ -448,5 +538,5 @@ export class ProgressionClient {
     return button;
   }
   async buy(item){$('shop-buy').disabled=true;try{const result=await this.account.request('/api/shop/buy',{method:'POST',body:JSON.stringify({kind:item.kind,id:item.id})});if(result.goldenKeys!==undefined)this.shop.goldenKeys=result.goldenKeys;this.account.accept(result);this.setUser(result.user);if(item.kind==='music')await this.callbacks.refreshSongs?.();$('shop-status').textContent=result.alreadyOwned?'Ya tenías este artículo.':'Compra guardada. Ya puedes equipar '+item.name+'.';}catch(error){$('shop-status').textContent=error.message;}finally{this.renderShop();}}
-  async equip(item){$('shop-buy').disabled=true;try{if(item.kind==='music'){await this.callbacks.refreshSongs?.();this.callbacks.selectSong?.(item.id);$('shop-status').textContent='Seleccionada para Time Attack: '+item.name+'. También está disponible en los niveles de campaña.';return;}const avatar=item.kind==='cosmetic'?avatarWithItem(this.user.avatar,item):null;if(item.avatar3d){this.callbacks.screen('menu');this.account.open();this.account.draft=avatar;$('portrait-mode').value='avatar';this.account.preview();$('profile-status').textContent='Prueba '+item.name+' y guarda la licencia para equiparlo.';return;}const result=await this.account.request('/api/profile',{method:'PATCH',body:JSON.stringify(avatar?{avatar,portraitMode:'avatar'}:{defaultCar:item.id})});this.account.accept(result);this.setUser(result.user);$('shop-status').textContent='Equipado en tu licencia: '+item.name;}catch(error){$('shop-status').textContent=error.message;}finally{this.renderShop();}}
+  async equip(item){$('shop-buy').disabled=true;try{if(item.kind==='music'){await this.callbacks.refreshSongs?.();this.callbacks.selectSong?.(item.id);$('shop-status').textContent='Seleccionada para Time Attack: '+item.name+'. También está disponible en los niveles de campaña.';return;}const avatar=item.kind==='cosmetic'?avatarWithItem(this.user.avatar,item):null;const result=await this.account.request('/api/profile',{method:'PATCH',body:JSON.stringify(avatar?{avatar,portraitMode:'avatar'}:{defaultCar:item.id})});this.account.accept(result);this.setUser(result.user);$('shop-status').textContent='Equipado en tu licencia: '+item.name;}catch(error){$('shop-status').textContent=error.message;}finally{this.renderShop();}}
 }

@@ -1,13 +1,10 @@
 # Migrar a MongoDB Atlas
 
-## Empezar de cero en Render
+## Servidor online
 
-1. Publica el código actualizado en el repositorio que usa Render.
-2. En Atlas, agrega a **Network Access** los rangos de **Connect → Outbound** del servicio de Render. [IPs salientes de Render](https://render.com/docs/outbound-ip-addresses).
-3. En **Render → Environment**, configura `DB_BACKEND=mongodb`, `MONGODB_DB=gamedb` y `MONGODB_URI` con el valor completo del `.env` local. Pega la URI sin las comillas exteriores.
-4. Elige **Save, rebuild, and deploy**. El servidor prepara una base vacía automáticamente. Después abre el juego y crea tu cuenta. [Variables de entorno en Render](https://render.com/docs/configure-environment-variables).
+El servidor Node mantiene las sesiones, las salas y los resultados verificados. Atlas almacena los datos online y los respaldos privados de la campaña. El portable conserva SQLite en el equipo del jugador.
 
-El usuario de Atlas debe tener permiso `readWrite` para esa base. Esta opción empieza con cuentas nuevas. Para usarla también desde tu PC, cambia `DB_BACKEND=mongodb` en su `.env` y reinicia el servidor.
+En el servidor, configura `DB_BACKEND=mongodb`, `MONGODB_DB`, `MONGODB_URI` y `PUBLIC_URL`. Agrega a Network Access de Atlas la IP de salida de ese servidor. Para empezar con una base vacía, inicia el servicio con `npm start`. Configura en el portable el mismo origen HTTPS en `servidor-online.json`.
 
 ## Preparar la conexión
 
@@ -28,7 +25,7 @@ El segundo comando solo lee la SQLite y muestra conteos. Toma la ruta de `DB_PAT
 
 Si `--check` falla, el mensaje distingue la resolución DNS, la autenticación, los permisos y la conexión TLS. Para una falla DNS con `mongodb+srv://`, desactiva **SRV Connection String** en el diálogo de Atlas y copia la URI estándar completa que genera. Para un problema de conexión desde tu PC, revisa **Network Access** y agrega tu IP pública actual. [Diagnóstico de conexiones a Atlas](https://www.mongodb.com/docs/atlas/troubleshoot-connection/).
 
-Detén las carreras y demás escrituras en SQLite antes de la importación final. Conserva una copia de respaldo. Si el juego desplegado en Render es el que tiene las cuentas de tus jugadores, usa su base de `/var/data/touge.sqlite` como origen. Puedes ejecutar la importación desde el Shell de Render con el código actualizado y las variables de Atlas configuradas, o usar una copia consistente generada con la API de respaldo de SQLite. Evita copiar solo el archivo `.sqlite` mientras el servidor está escribiendo en su WAL. [Discos persistentes de Render](https://render.com/docs/disks).
+Detén el servidor de origen antes de la importación y conserva una copia consistente de su SQLite. Usa `--source` si la copia está fuera de la ruta predeterminada.
 
 ```powershell
 npm run db:migrate -- --apply
@@ -37,19 +34,3 @@ npm run db:migrate -- --apply
 El importador conserva IDs, contraseñas con su hash y salt, sesiones vigentes, perfiles y retratos, coches, mejoras, inventario, música, progreso, monedas, historial de movimientos y récords. Lee SQLite sin modificarla y usa una transacción para importar a Atlas. Rechaza destinos con datos del juego o una importación previa.
 
 Después de importar, cambia `DB_BACKEND=mongodb` y reinicia el servidor. El arranque comprueba que la importación esté registrada. Comprueba que puedes entrar con una cuenta existente y ver su garaje y récords. Para entornos local y de producción independientes, usa bases distintas en Atlas.
-
-## Activar en Render
-
-1. En Atlas, agrega a **Network Access** los rangos que aparecen en **Connect → Outbound** de tu servicio de Render. [IPs salientes de Render](https://render.com/docs/outbound-ip-addresses).
-2. En **Environment** del servicio, configura `MONGODB_URI` con la URI estándar completa que empieza por `mongodb://`, sin las comillas del archivo `.env`. Configura `MONGODB_DB` con la base que quieres compartir y `DB_BACKEND=sqlite`. En un servicio existente se agregan desde el panel. El Blueprint declara la URI como secreto para servicios nuevos. Despliega el código actualizado. [Variables y secretos de Render](https://render.com/docs/configure-environment-variables) · [Referencia del Blueprint](https://render.com/docs/blueprint-spec#setting-environment-variables).
-3. Abre **Shell** en ese servicio y ejecuta los comandos siguientes durante una ventana sin escrituras. Usa como origen la SQLite de Render si contiene los datos de producción. [Acceso a Shell en Render](https://render.com/docs/ssh).
-
-```sh
-npm run db:migrate -- --check
-npm run db:migrate -- --dry-run --source /var/data/touge.sqlite
-npm run db:migrate -- --apply --source /var/data/touge.sqlite
-```
-
-4. En Render, cambia `DB_BACKEND=mongodb` y vuelve a desplegar. Para que tu juego local lea y escriba en la misma base, cambia también su `DB_BACKEND` a `mongodb` y reinícialo. Ambos servidores deben tener el mismo `MONGODB_DB`. Importa la SQLite una sola vez.
-
-El disco de Render conserva la SQLite de respaldo. Después del cambio, las escrituras nuevas quedan en Atlas. Volver a `DB_BACKEND=sqlite` abre la copia previa al cambio.

@@ -3,7 +3,7 @@ import {pointInTerrainPolygon,polygonBounds,terrainEdgeDistance} from './terrain
 
 const CELL=16,BUCKET=64,RADIUS=128;
 const REPAIR_STEP=1,ROAD_MARGIN=.18;
-export function createTerrainField(track,roadIndex,{fills=[]}={}){
+export function createTerrainField(track,roadIndex,{fills=[],arrival=null}={}){
  const count=track.renderSegments??Math.min(track.points.length-1,Math.ceil(track.length/track.step)),buckets=new Map(),tiles=new Map();
  const floor=Math.min(...track.points.map(p=>p.y))-35;
  for(let i=0;i<count;i++){
@@ -20,7 +20,11 @@ export function createTerrainField(track,roadIndex,{fills=[]}={}){
   const nearest=candidates[0];let sum=0,weight=0;
   for(const p of candidates.slice(0,12)){const w=1/(p.d*p.d+16)**2;sum+=p.y*w;weight+=w;}
   const distance=nearest.d,blend=Math.max(0,Math.min(1,(distance-72)/(RADIUS-72))),smooth=blend*blend*(3-2*blend);
-  return {y:(sum/weight-Math.min(8,distance*.12))*(1-smooth)+floor*smooth,d:distance};
+  let y=(sum/weight-Math.min(8,distance*.12))*(1-smooth)+floor*smooth;
+  // Grade the grid up to the apron, including all four corners of edge cells.
+  // The next ring of triangles slopes back into the natural terrain.
+  if(arrival?.contains(x,z,CELL*Math.SQRT2))y=arrival.origin.y-.22;
+  return {y,d:distance};
  };
  const nodes=new Map(),node=(x,z)=>{const key=x+','+z;if(!nodes.has(key))nodes.set(key,query(x*CELL,z*CELL));return nodes.get(key);};
  const heightAt=(x,z)=>{

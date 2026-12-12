@@ -6,7 +6,7 @@ Actualización posterior al AE86: esta carpeta contiene 23 kits GLB originales p
 
 ## Prototipo AE86
 
-Geometría y UV creadas desde cero con `scripts/build-ae86.py`. No utiliza mallas, UV ni texturas del AE86 de Ddiaz Design mostrado en el menú.
+Geometría y UV creadas desde cero con `scripts/build-ae86.py`.
 
 - `ae86-source.blend`: fuente editable en Blender 5.1.
 - `ae86.glb`: exportación para el juego; incluye piezas móviles, dos carrocerías y dos niveles de detalle.

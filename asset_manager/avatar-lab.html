@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Laboratorio de avatares · R-Dream</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/avatar-lab.css"></head>
+<body>
+<header><a href="/" class="brand">R-Dream <span>Gestor de contenido</span></a></header>
+<main class="lab">
+  <h1>Laboratorio de avatares</h1>
+  <div class="lab-grid">
+    <section><h2>Biblioteca</h2>
+      <label>Base del juego <select id="base"><option value="male">Masculina</option><option value="female">Femenina</option></select></label>
+      <div id="options"></div><button id="load-game">Cargar avatar del juego</button>
+      <h3>Imágenes de avatar_lab</h3>
+      <label>Carpeta <select id="lab-folder"></select></label>
+      <button id="refresh-lab">Actualizar carpeta</button>
+      <button id="load-set">Montar conjunto de la carpeta</button>
+      <button id="load-variant">Probar chaqueta y pelo nuevos</button>
+      <input id="search-lab" type="search" placeholder="Filtrar imágenes" aria-label="Filtrar imágenes">
+      <div id="library"></div>
+    </section>
+    <section><h2>Composición</h2>
+      <div class="lab-tools"><label>Lienzo <select id="size"><option value="512x640">512 × 640</option><option value="480x640">480 × 640</option><option value="1728x2304">1728 × 2304</option></select></label><label><input type="checkbox" id="guides"> Guías</label></div>
+      <div class="lab-preview"><canvas id="preview-canvas" aria-label="Composición del avatar"></canvas></div>
+      <p id="preview-status" role="status"></p>
+      <button id="export">Exportar PNG</button>
+    </section>
+    <section><h2>Capas</h2><p>La primera capa queda al frente.</p>
+      <div id="layers"></div>
+      <button id="save-draft">Guardar borrador</button><button id="restore-draft">Recuperar borrador</button>
+    </section>
+  </div>
+  <p id="lab-status" role="status"></p>
+</main><script type="module" src="/avatar-lab.js"></script></body></html>

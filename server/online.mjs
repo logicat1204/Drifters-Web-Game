@@ -11,6 +11,7 @@ import {RACE_INTRO_SECONDS} from '../js/race-intro.mjs';
 import {RaceVerification} from './race-verification.mjs';
 import {rankedAward,seasonAt} from './ranked.mjs';
 import {nonCampaignPayout,runDocument} from './store.mjs';
+import {onlinePilot,readLocalLoadout} from './online-loadout.mjs';
 
 const MAX_SOCKET_BACKLOG=256*1024;
 const RACE_LOAD_TIMEOUT=30000;
@@ -47,6 +48,10 @@ export class OnlineRooms {
     try{
       const now=this.now();if(now-c.window>1000){c.window=now;c.messages=0;}if(++c.messages>100){c.close(1008,'Demasiados mensajes');return;}
       if(!data||typeof data!=='object'||Array.isArray(data))throw Error('Mensaje inválido.');
+      if(c.identity?.localLoadout&&data.localLoadout!==undefined&&['create','join','profile','ranked-queue'].includes(data.type)&&
+        (!c.room||c.room.phase==='lobby')&&!c.loadingLobby){
+        c.identity.localLoadout=readLocalLoadout(data.localLoadout);
+      }
       if(this.store?.remote&&['create','join','profile','start','ranked-queue'].includes(data.type))return this.receiveWithPilot(c,data).catch(error=>this.sendError(c,error));
       this.receiveAction(c,data);
     }catch(error){this.sendError(c,error);}
@@ -65,16 +70,19 @@ export class OnlineRooms {
     c.loadingLobby=true;
     try{
       const room=c.room;
-    if(data.type==='start'){
+      if(data.type==='start'){
         this.checkStart(c,room);
-        const before=lobbyState(room),pilots=await Promise.all([...room.players.values()].map(p=>this.store.user(p.userId)));
+        const before=lobbyState(room),pilots=await Promise.all([...room.players.values()].map(async p=>
+          onlinePilot(p.client.identity,await this.store.user(p.userId),room.ranked)));
         if(!this.clients.has(c)||c.room!==room)return;
         if(lobbyState(room)!==before)throw Error('La sala cambió. Comprueba que todos sigan listos.');
         if(pilots.some(p=>!p?.onboarded))throw Error('Un piloto necesita completar su perfil.');
         this.receiveAction(c,data,{pilots:new Map(pilots.map(p=>[p.id,p]))});
       }else{
         const user=await this.store.user(c.identity?.id);
-        if(this.clients.has(c)&&c.room===room&&(data.type!=='ranked-queue'||!c.cancelQueue))this.receiveAction(c,data,{user});
+        if(this.clients.has(c)&&c.room===room&&(data.type!=='ranked-queue'||!c.cancelQueue)){
+          this.receiveAction(c,data,{user:onlinePilot(c.identity,user,data.type==='ranked-queue'||room?.ranked)});
+        }
       }
     }finally{c.loadingLobby=false;}
   }
@@ -83,14 +91,14 @@ export class OnlineRooms {
       if(data.type==='ping'){this.send(c,{type:'pong',at:data.at});return;}
       if(data.type==='ranked-cancel'){this.leaveQueue(c);this.send(c,{type:'ranked-status',waiting:false});return;}
       if(data.type==='ranked-queue'){
-        const user=prepared?prepared.user:this.store?.user(c.identity?.id);
+        const user=prepared?prepared.user:onlinePilot(c.identity,this.store?.user(c.identity?.id),true);
         this.enterQueue(c,user,data,now);return;
       }
       if(data.type==='leave'){this.leave(c);this.send(c,{type:'left'});return;}
       if(data.type==='create'||data.type==='join'){
         if(c.room)throw Error('Ya estás en una sala. Sal antes de crear o entrar en otra.');
         this.leaveQueue(c);
-        const details=this.details(data,prepared?prepared.user:this.store?.user(c.identity?.id));let room;
+        const details=this.details(data,prepared?prepared.user:onlinePilot(c.identity,this.store?.user(c.identity?.id)));let room;
         if(details.userId&&[...this.clients].some(other=>other!==c&&other.identity?.id===details.userId&&(other.room||this.queue.has(other.id))))throw Error('Tu piloto ya está en otra sala o en la cola.');
         if(data.type==='create'){
           if(this.rooms.size>=64)throw Error('Servidor lleno. Intenta nuevamente en unos minutos.');
@@ -149,7 +157,7 @@ export class OnlineRooms {
       }else if(data.type==='race-trace'){
         if(room.phase==='racing'&&data.runId===room.runId&&c.id===room.raceHost)room.verification?.trace(data.from,data.frames,now);
       }else if(data.type==='profile'){
-        if(room.phase!=='lobby')throw Error('El coche queda bloqueado al comenzar.');Object.assign(p,this.details(data,prepared?prepared.user:this.store?.user(c.identity?.id)),{ready:false});this.publish(room);
+        if(room.phase!=='lobby')throw Error('El coche queda bloqueado al comenzar.');Object.assign(p,this.details(data,prepared?prepared.user:onlinePilot(c.identity,this.store?.user(c.identity?.id),room.ranked)),{ready:false});this.publish(room);
       }else if(data.type==='ready'){
         if(room.phase!=='lobby')throw Error('La carrera ya comenzó.');p.ready=data.ready===true;
         if(p.ready){p.manual=data.manual===true;p.direct=data.direct===true;p.loadGate=data.loadGate===true;p.verify=data.verify===true;}
@@ -203,7 +211,7 @@ export class OnlineRooms {
     room.introSeconds=[...room.players.values()].every(player=>player.loadGate)?RACE_INTRO_SECONDS:0;
     for(const [i,other] of [...room.players.values()].entries()){
       other.probe=false;other.loaded=false;
-      const user=pilots?pilots.get(other.userId):this.store?.user(other.userId);
+      const user=pilots?pilots.get(other.userId):onlinePilot(other.client.identity,this.store?.user(other.userId),room.ranked);
       if(user)other.build=buildFor(user,other.car);
       placeOnlineCar(room,other,i,now,user?{focusType:user.focusType,focusEnabled:user.focusUnlocked.includes(user.focusType)}:{});
     }
@@ -369,7 +377,12 @@ export function attachOnline(server,{accounts=null,store=null}={}){
       try{session=await accounts.session(req);}catch{return reject('503 Service Unavailable');}
       finally{socket.removeListener('error',ignoreError);}
       if(socket.destroyed)return;
-      if(!session?.user?.onboarded)return reject('401 Unauthorized');
+      if(!session?.user)return reject('401 Unauthorized');
+      if(req.headers['x-touge-loadout']!==undefined){
+        if(!session.user.hasEmail)return reject('401 Unauthorized');
+        try{session.user={...session.user,localLoadout:readLocalLoadout(req.headers['x-touge-loadout'])};}
+        catch{return reject('400 Bad Request');}
+      }else if(!session.user.onboarded)return reject('401 Unauthorized');
       if(wss.clients.size>=128)return reject('503 Service Unavailable');
     }
     wss.handleUpgrade(req,socket,head,ws=>{ws.sessionToken=session?.token;wss.emit('connection',ws,session?.user);});

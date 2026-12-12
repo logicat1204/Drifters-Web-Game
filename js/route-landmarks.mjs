@@ -45,7 +45,7 @@ const additions={
 export const landmarkUrl=(file,pack=1)=>sceneryAssetUrl(pack,file);
 export const TURBINE_ROTOR='sadamine/sadamine_turbine_rotor';
 
-function overlaps(a,b){
+export function overlaps(a,b){
   for(const polygon of [a,b])for(let i=0;i<polygon.length;i++){
     const [x,,z]=polygon[i],[x2,,z2]=polygon[(i+1)%polygon.length],dx=z2-z,dz=x-x2;
     if(!dx&&!dz)continue;

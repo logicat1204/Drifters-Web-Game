@@ -65,7 +65,7 @@ assets/shop/packs/
 - ID permanente: `<male|female>.<slot>.<clave>`, clave de 2–64 letras minúsculas, números o guiones. Nunca reutilizar un ID para una pieza distinta. Precio entero entre 1 y 1.000.000. El cliente no decide el precio.
 - Cada artículo pertenece a **una sola base**. La ropa, cabellos y rasgos de hombre y mujer tienen sus propios archivos y puntos de encaje. Conservar las dimensiones y alinear sobre la base actual: consultar `docs/AVATAR-ASSETS.md` y los paquetes de ejemplo.
 - Rechaza rutas externas, IDs duplicados, rigs incompatibles, capas faltantes y paquetes incompletos. El rechazo es por paquete entero. El registro inicial imprime avisos en la consola del servidor.
-- El servidor descubre paquetes al arrancar y al abrir tienda/catálogo o comprar. Añadir una carpeta y volver a abrir la tienda basta; en Render hay que incluirla en el despliegue.
+- El juego descubre paquetes al arrancar y al abrir la tienda, consultar el catálogo o comprar. Para distribuir un paquete nuevo, incluye su carpeta en la siguiente versión del portable o en el despliegue web.
 - Cambiar nombre, precio o carpeta conserva propiedad por ID. `availableForSale:false` retira de venta y permite seguir equipando lo comprado. **Conservar archivos y metadatos** de piezas retiradas. Si se borra un paquete, las licencias conservan sus IDs y usan un retrato de respaldo hasta restaurarlo; el editor permite elegir una pieza disponible.
 - `npm run assets:shop-packs` reconstruye los dos paquetes de ejemplo desde arte vectorial original. No modifica las bases. Los `.svg` quedan junto a sus PNG; no usar este generador para sobrescribir paquetes editados a mano.
 

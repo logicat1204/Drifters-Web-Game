@@ -2,6 +2,23 @@ import {open,readdir} from 'node:fs/promises';
 
 const source=new URL('../assets/license-backgrounds/',import.meta.url);
 const filename=/^(\d{3,8})\.(webp|png)$/;
+const landscapes=[
+  ["Laguna luminosa","Sunlit lagoon"],
+  ["Cumbre dorada","Golden summit"],
+  ["Atardecer rojo","Desert sunset"],
+  ["Aurora ártica","Arctic aurora"],
+  ["Cascada esmeralda","Emerald falls"],
+  ["Valle de sakura","Cherry blossom valley"],
+  ["Marea bioluminiscente","Bioluminescent tide"],
+  ["Lago de cristal","Glass lake"],
+  ["Tormenta en el desierto","Desert storm"],
+  ["Otoño en el bosque","Autumn forest"],
+  ["Costa de basalto","Basalt coast"],
+  ["Océano de nubes","Sea of clouds"],
+  ["Bajo la Vía Láctea","Under the Milky Way"],
+  ["Amanecer sobre arrozales","Rice terraces at dawn"],
+  ["Mar de lavanda","Fields of lavender"],
+];
 
 function dimensions(data,format){
   if(format==='png'&&data.length>=24&&data.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))&&data.toString('ascii',12,16)==='IHDR')return [data.readUInt32BE(16),data.readUInt32BE(20)];
@@ -13,7 +30,7 @@ function dimensions(data,format){
   return [];
 }
 
-export async function licenseBackgrounds(){
+export async function licenseBackgrounds(locale='es'){
   let entries;
   try{entries=await readdir(source,{withFileTypes:true});}
   catch(error){if(error.code==='ENOENT')return [];throw error;}
@@ -27,9 +44,13 @@ export async function licenseBackgrounds(){
       try{
         const {buffer,bytesRead}=await file.read({buffer:Buffer.alloc(30)});
         const [width,height]=dimensions(buffer.subarray(0,bytesRead),format);
-        if(width===512&&height===512)backgrounds.set(id,{id,url:'/assets/license-backgrounds/'+entry.name});
+        if(width===512&&height===512){
+          const name=landscapes[Number(id)-301]?.[locale==='en'?1:0];
+          backgrounds.set(id,{id,url:'/assets/license-backgrounds/'+entry.name,...(name?{name}:{})});
+        }
       }finally{await file.close();}
     }catch(error){if(error.code!=='ENOENT')throw error;}
   }
-  return [...backgrounds.values()];
+  const options=[...backgrounds.values()];
+  return [...options.filter(item=>item.name),...options.filter(item=>!item.name)];
 }

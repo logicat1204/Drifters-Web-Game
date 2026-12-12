@@ -11,8 +11,8 @@ function makeDrop() {
 }
 export class CornerEffects {
   constructor(canvas){this.canvas=canvas;this.ctx=canvas.getContext('2d');this.time=0;this.reduced=window.matchMedia('(prefers-reduced-motion: reduce)');}
-  drawRain(c,r,w,h,cabin,time,mirror){
-    const speed=Math.min(1,r.speed/64),scale=Math.max(.65,Math.min(1.45,w/850));
+  drawRain(c,vehicleSpeed,w,h,cabin,time,mirror){
+    const speed=Math.min(1,vehicleSpeed/64),scale=Math.max(.65,Math.min(1.45,w/850));
     const falling=this.reduced.matches?0:time;
     c.save();
     if(cabin){
@@ -59,14 +59,27 @@ export class CornerEffects {
     }
     c.restore();
   }
-  draw(r,visible,dt,motion=true,cabin=false,weatherTime=this.time,mirror=null){
-    const canvas=this.canvas;canvas.classList.toggle('hidden',!visible);if(!visible||!r)return;
+  clearFrame(wet){
+    const canvas=this.canvas;
     const w=canvas.clientWidth,h=canvas.clientHeight;
-    const dpr=Math.min(window.devicePixelRatio||1,1.5,r.wet?Math.sqrt(900000/Math.max(1,w*h)):1.5);
+    const dpr=Math.min(window.devicePixelRatio||1,1.5,wet?Math.sqrt(900000/Math.max(1,w*h)):1.5);
     if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);}
-    const c=this.ctx;c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);this.time+=dt;
+    this.ctx.setTransform(dpr,0,0,dpr,0,0);this.ctx.clearRect(0,0,w,h);
+    return {w,h};
+  }
+  drawOverlookRain(time){
+    this.canvas.classList.remove('hidden');
+    const {w,h}=this.clearFrame(true),c=this.ctx;
+    c.save();c.globalAlpha=.66;
+    this.drawRain(c,0,w,h,false,time,null);
+    c.restore();
+  }
+  draw(r,visible,dt,motion=true,cabin=false,weatherTime=this.time,mirror=null){
+    this.canvas.classList.toggle('hidden',!visible);if(!visible||!r)return;
+    const {w,h}=this.clearFrame(r.wet),c=this.ctx;
+    this.time+=dt;
     const focused=r.focus?.remaining>0,theme=focusType(r),power=Math.max(r.skill.intensity,focused?.9:0);
-    if(r.wet)this.drawRain(c,r,w,h,cabin,weatherTime,mirror);
+    if(r.wet)this.drawRain(c,r.speed,w,h,cabin,weatherTime,mirror);
     if(power<.025||this.reduced.matches||!motion)return;
     // Keep the vanishing point and braking references unobstructed; no flashes.
     const glow=c.createRadialGradient(w*.5,h*.43,w*.27,w*.5,h*.43,w*.72);

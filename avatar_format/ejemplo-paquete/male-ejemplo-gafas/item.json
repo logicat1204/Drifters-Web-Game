@@ -1,0 +1,12 @@
+{
+  "id": "male.accessory.ejemplo-gafas",
+  "base": "male",
+  "slot": "accessory",
+  "rig": "portrait-v2-male",
+  "name": "Gafas de ejemplo",
+  "price": 120,
+  "rarity": "common",
+  "layers": {
+    "image": "image.png"
+  }
+}

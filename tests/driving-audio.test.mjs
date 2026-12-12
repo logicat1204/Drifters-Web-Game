@@ -2,6 +2,38 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {drivingMix,engineFamily,engineSampleMix,musicDucking} from '../js/driving-audio.js';
+import {recordings,drivetrainMix,tunnelAmount} from '../js/engine-audio-v3.js';
+test('V3 never drops either RPM curve between unequal on/off anchors',async()=>{
+ for(const sources of Object.values(recordings)){
+  const loops=[{state:'on',rpm:900,reference:900,gain_db:-9},...sources].map(l=>({...l,level:.9*10**(l.gain_db/20)}));
+  const bank={version:3,loops};
+  for(const loop of sources){
+   const wav=await readFile(new URL('../assets/engines_v3/'+loop.file,import.meta.url));
+   assert.equal(wav.readUInt32LE(40),wav.length-44);
+   assert.ok(wav.length<=44+4*4*48000);
+  }
+  for(let rpm=900;rpm<=8500;rpm+=10)for(const throttle of [0,.25,.5,.75,1]){
+   const mix=engineSampleMix(bank,rpm,throttle);
+   assert.ok(Math.hypot(...mix.map(m=>m.gain))>.1);
+   assert.ok(mix.every(m=>m.rate>0&&Number.isFinite(m.rate)&&m.gain>=0&&m.gain<1));
+   assert.ok(mix.filter(m=>m.gain>0).length<=4);
+   if(throttle===1)assert.ok(mix.every((m,i)=>loops[i].state==='on'||m.gain===0));
+   if(throttle===0&&rpm>=2600)assert.ok(mix.every((m,i)=>loops[i].state==='off'||m.gain===0));
+  }
+ }
+});
+test('transmission, limiter and tunnel reflections follow gameplay',()=>{
+ const r={gear:2,speed:33,rpm:8000,track:{closed:true,length:1000}};
+ const full=drivetrainMix(r,1,false,false),lift=drivetrainMix(r,0,false,false);
+ assert.ok(full.cut.gain>0&&full.drive.gain>0&&full.coast.gain===0);
+ assert.ok(lift.cut.gain===0&&lift.drive.gain===0&&lift.coast.gain>0);
+ assert.equal(drivetrainMix({...r,speed:0,rpm:1000},1,false,false).drive.gain,0);
+ assert.ok(drivetrainMix(r,1,false,true).drive.gain<full.drive.gain);
+ assert.ok(drivetrainMix(r,1,true,false).drive.gain>full.drive.gain);
+ assert.equal(drivetrainMix({...r,rpm:7300},1,false,false).cut.gain,0);
+ const depth=s=>tunnelAmount({...r,s},[{start:100,end:170}]);
+ assert.deepEqual([94,107,130,163,188,1130].map(depth),[0,.5,1,.5,0,1]);
+});
 test('audio reflects actual controls for any input device, soft slip, wet grip and interior damping',()=>{
  const r={rpm:6500,speed:50,drift:.65,understeer:0,wet:false},outside=drivingMix(r,{throttle:1,brake:true}),inside=drivingMix(r,{throttle:1,brake:true},true),wet=drivingMix({...r,wet:true},{brake:true});assert.ok(outside.load>drivingMix(r,{}).load);assert.ok(outside.brake>0);assert.ok(inside.wind<outside.wind);assert.ok(wet.tires<outside.tires);assert.equal(wet.rain,1);assert.ok(inside.tires<=1);assert.equal(drivingMix({...r,speed:0},{brake:true}).brake,0);
  for(const mix of [outside,inside,wet,drivingMix(null,{})])for(const v of Object.values(mix))if(typeof v==='number')assert.ok(Number.isFinite(v)&&v>=0&&v<=2);

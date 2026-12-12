@@ -137,7 +137,7 @@ export class OnlineClient {
     const timeout=setTimeout(()=>{if(token===this.connection&&ws.readyState!==WebSocket.OPEN){ws.close();this.pending=null;this.status('No se pudo conectar. Revisa que el servidor esté en marcha.',true);this.render();}},8000);
     ws.onopen=()=>{clearTimeout(timeout);if(token!==this.connection)return;this.refreshServer();this.send(this.pending);};
     ws.onmessage=e=>{if(token!==this.connection)return;let message;try{message=JSON.parse(e.data);}catch{return;}this.receive(message);};
-    ws.onerror=()=>{if(token===this.connection)this.status('No se pudo conectar al modo online. Reinicia el servidor con JUGAR.bat.',true);};
+    ws.onerror=()=>{if(token===this.connection)this.status('No se pudo conectar al servidor online. Vuelve a intentarlo desde tu cuenta.',true);};
     ws.onclose=()=>{clearTimeout(timeout);if(token!==this.connection)return;const was=this.room;this.ws=null;this.room=null;this.pending=null;this.waiting=false;this.snapshots.clear();this.resetProbe();this.resetDirect();this.render();this.status('Conexión cerrada. Puedes volver a intentarlo.',true);if(was)this.callbacks.onLeft('Se perdió la conexión con el servidor.');};
   }
   send(data){if(data&&this.ws?.readyState===WebSocket.OPEN&&(data.type!=='input'||this.ws.bufferedAmount===0))this.ws.send(JSON.stringify(data));}

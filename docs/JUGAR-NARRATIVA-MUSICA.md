@@ -26,7 +26,7 @@ La migración `005-music.sql` actualiza SQLite a versión **5**, añade `owned_m
 
 `POST /api/shop/buy` recibe `{kind:"music",id:"song-…"}`; el precio se obtiene del catálogo del servidor. El audio comprado se sirve por `/api/music/<id>` con sesión, propiedad, soporte de rangos y caché privada. La ruta estática `songs/shop/` está bloqueada, incluso para propietarios. La API nunca devuelve rutas absolutas del servidor.
 
-Mantén el disco persistente y la configuración de base de datos de Render descritos en [ACCOUNTS-DEPLOY.md](ACCOUNTS-DEPLOY.md). Se recomienda respaldar SQLite antes del despliegue. Las carpetas de recursos deben estar incluidas en el despliegue o conservarse en un disco persistente; el descubrimiento automático no equivale a subir archivos desde el navegador.
+Para el despliegue web, configura el servidor y la base de datos según [ACCOUNTS-DEPLOY.md](ACCOUNTS-DEPLOY.md). Incluye las carpetas de recursos al publicar el servidor o al generar una versión portable.
 
 ## Validación
 

@@ -7,7 +7,7 @@ import {fileURLToPath} from 'node:url';
 import {ALL_TRACKS} from '../js/sim.mjs';
 import {layoutUrl,readTrackLayout} from '../js/track-layout.mjs';
 import {assetKey,ROUTE_MODEL_PACKS,CITY_MODEL_PACKS,CUSTOM_MODEL_PACK,validModelPath,sceneryAssetUrl,sceneryModelRoot,textureInsideModelRoot} from '../js/scenery-models.mjs';
-import {parseMenuModel} from '../js/menu-model.mjs';
+import {parseStaticSceneModel} from '../js/static-scene-model.mjs';
 
 const root=await realpath(fileURLToPath(new URL('../',import.meta.url)));
 const address='127.0.0.1';
@@ -24,7 +24,7 @@ async function readAsset(pack,file,label=modelLabel(file)){
  const modelPath=await realpath(fileURLToPath(assetUrl));
  if(!modelPath.startsWith(directory+path.sep))throw Error('El modelo debe estar dentro de su paquete.');
  const bytes=await readFile(modelPath);
- const model=parseMenuModel(Uint8Array.from(bytes).buffer,{assetUrl,worldScale:1,preserveHeight:true});
+ const model=parseStaticSceneModel(Uint8Array.from(bytes).buffer,{assetUrl,worldScale:1,preserveHeight:true});
  const bounds=model.sourceBounds;
  if(!model.triangles||![...bounds.min,...bounds.max].every(value=>Number.isFinite(value)&&Math.abs(value)<=10000))throw Error('El modelo no contiene geometría válida para el editor.');
  for(const image of model.images){

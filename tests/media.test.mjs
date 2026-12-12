@@ -38,9 +38,23 @@ test('campaign resources scan natural multi-page order, independent soundtracks,
   data=await media.stageMedia({id:'kenji',chapter:'akina'});
   assert.deepEqual(data.storySoundsStart.map(sound=>sound?.name??null),[null,'2_motor',null,'10']);
   assert.equal(data.storySoundsEnd[0].name,'01');
+  const stage={id:'kenji',chapter:'akina'};
+  assert.deepEqual((await media.stageMedia(stage,{},'en')).storyStart,data.storyStart);
+  await put('story_start_en','2.jpg');
+  const english=await media.stageMedia(stage,{},'en');
+  assert.deepEqual(english.storyStart,['/campaign_files/akina/kenji/story_start_en/2.jpg']);
+  assert.equal(english.storySoundsStart[0].name,'2_motor');
+  assert.deepEqual(english.storyEnd,data.storyEnd);
   const chapter=path.join(root,'campaign_files','akina','_chapter');
   for(const [dir,name]of [['story_start','001.webp'],['story_sounds_start','001.mp3']]){await mkdir(path.join(chapter,dir),{recursive:true});await writeFile(path.join(chapter,dir,name),'fixture');}
   assert.match((await media.chapterMedia({id:'akina'})).storySoundsStart[0].url,/story_sounds_start/);
+  await mkdir(path.join(chapter,'story_start_en'),{recursive:true});
+  await writeFile(path.join(chapter,'story_start_en','001.webp'),'fixture');
+  await writeFile(path.join(chapter,'dialogue_en.json'),JSON.stringify({start:['English story.'],end:['The end.']}));
+  const localized=await media.chapterMedia({id:'akina'},'en');
+  assert.match(localized.storyStart[0],/story_start_en/);
+  assert.deepEqual(localized.dialogueStart,['English story.']);
+  assert.deepEqual((await media.chapterMedia({id:'akina'})).dialogueStart,[]);
   await mkdir(path.join(root,'songs','shop'),{recursive:true});await writeFile(path.join(root,'songs','Free.wav'),'free');await writeFile(path.join(root,'songs','shop','GasGasGas_Manuel_300.mp3'),'paid');assert.equal((await media.freeSongs()).length,1);assert.equal((await media.shopSongs())[0].price,300);
  }finally{await rm(root,{recursive:true,force:true});}
 });

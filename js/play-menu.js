@@ -4,8 +4,8 @@ const MODES={
  online:{title:'Juego Online',tag:'03 / LA MONTAÑA ES DE TODOS',description:'Enfrenta a rivales de todo el mundo.'}
 };
 export class PlayMenu {
- constructor({openModal,closeModal,enter,active}){
-  this.openModal=openModal;this.closeModal=closeModal;this.enter=enter;this.active=active;
+ constructor({openModal,closeModal,enter,active,onlineComingSoon=()=>false}){
+  this.openModal=openModal;this.closeModal=closeModal;this.enter=enter;this.active=active;this.onlineComingSoon=onlineComingSoon;
   const cards=[...document.querySelectorAll('[data-play-mode]')];
   for(const card of cards){
    card.addEventListener('click',()=>this.open(card.dataset.playMode));
@@ -16,6 +16,6 @@ export class PlayMenu {
   }
   document.getElementById('mode-enter').onclick=()=>{const mode=this.mode;this.closeModal();this.enter(mode);};
  }
- open(mode){if(!this.active()||!MODES[mode])return;clearTimeout(this.timer);this.mode=mode;this.blockedMode=mode;const info=MODES[mode];document.getElementById('mode-title').textContent=info.title;document.getElementById('mode-tag').textContent=info.tag;document.getElementById('mode-description-dialog').textContent=info.description;document.getElementById('mode-icon').replaceChildren(document.querySelector(`[data-play-mode="${mode}"] svg`).cloneNode(true));this.openModal('mode');}
+ open(mode){if(!this.active()||!MODES[mode])return;clearTimeout(this.timer);this.mode=mode;this.blockedMode=mode;const info=MODES[mode],pending=mode==='online'&&!!this.onlineComingSoon();document.getElementById('mode-title').textContent=info.title;document.getElementById('mode-tag').textContent=pending?'03 / MULTIJUGADOR':info.tag;document.getElementById('mode-description-dialog').textContent=pending?'Próximamente…':info.description;document.getElementById('mode-enter').classList.toggle('hidden',pending);document.getElementById('mode-icon').replaceChildren(document.querySelector(`[data-play-mode="${mode}"] svg`).cloneNode(true));this.openModal('mode');}
  cancelHover(){clearTimeout(this.timer);this.hovered=null;this.blockedMode=null;}
 }

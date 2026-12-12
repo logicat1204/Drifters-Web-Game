@@ -1,3 +1,5 @@
+import {ALL_CARS} from './sim.mjs';
+import {t} from './i18n.js';
 const $=id=>document.getElementById(id);
 
 export class DesktopProfile {
@@ -9,6 +11,7 @@ export class DesktopProfile {
       void this.submit('offline',{username:$('desktop-offline-name').value});
     };
     $('desktop-link-open').onclick=()=>this.openLink();
+    $('desktop-cloud-disconnect').onclick=()=>void this.submit('disconnect',{});
     $('desktop-cloud-mode').onchange=()=>this.renderLinkMode();
     $('desktop-connect-form').onsubmit=event=>{
       event.preventDefault();
@@ -28,6 +31,18 @@ export class DesktopProfile {
   }
   update(){
     const {desktop,user}=this.account;
+    if(this.account.offlineEdition){
+      const button=$('desktop-link-open');
+      button.textContent=t('Cambiar perfil');
+      button.classList.toggle('hidden',!user?.onboarded);
+      button.onclick=()=>void this.openProfiles();
+      $('account-logout').textContent=t('Cambiar perfil');
+      $('account-logout').onclick=()=>void this.openProfiles();
+      document.body.classList.add('offline-edition');
+      const online=document.querySelector('[data-play-mode="online"]');
+      online.querySelector('small').textContent=t('Próximamente…');
+      return;
+    }
     $('desktop-offline-open').classList.toggle('hidden',!desktop);
     $('desktop-link-open').classList.toggle('hidden',!desktop||!user?.onboarded);
     if(!desktop||!user){
@@ -38,6 +53,39 @@ export class DesktopProfile {
     if(!this.timer)this.timer=setInterval(()=>void this.refresh(),5000);
     void this.refresh();
   }
+  async openProfiles(){
+    const dialog=$('local-profiles'),form=$('local-profile-form'),status=$('local-profile-status'),list=$('local-profile-list');
+    const canClose=!!this.account.user;
+    $('local-profile-back').classList.toggle('hidden',!canClose);
+    $('local-profile-back').onclick=()=>dialog.close();
+    dialog.oncancel=event=>{if(!canClose||this.busy)event.preventDefault();};
+    $('local-profile-new').onclick=()=>{form.classList.remove('hidden');$('local-profile-name').focus();};
+    form.onsubmit=event=>{event.preventDefault();void this.selectProfile({name:$('local-profile-name').value});};
+    form.reset();form.classList.add('hidden');list.replaceChildren();status.textContent=t('Cargando perfiles…');
+    if(!dialog.open)dialog.showModal();
+    try{
+      const {profiles}=await this.account.request('/api/desktop/profiles');
+      for(const pilot of profiles){
+        const button=document.createElement('button'),name=document.createElement('strong'),details=document.createElement('small');
+        button.type='button';button.className='secondary-button';name.translate=false;name.textContent=pilot.name;
+        details.textContent=pilot.onboarded?`${ALL_CARS.find(car=>car.id===pilot.car)?.code||''} · ◈ ${pilot.coins}`:t('Licencia pendiente');
+        button.append(name,details);button.onclick=()=>void this.selectProfile({id:pilot.id});list.append(button);
+      }
+      status.textContent=profiles.length?'':t('Crea un perfil para empezar.');
+      if(dialog.open&&form.classList.contains('hidden')&&document.activeElement===$('local-profile-new'))
+        list.querySelector('button')?.focus();
+    }catch(error){status.textContent=t(error.message);}
+  }
+  async selectProfile(data){
+    if(this.busy)return;
+    const dialog=$('local-profiles');
+    this.busy=true;dialog.inert=true;
+    try{
+      const session=await this.account.request('/api/desktop/profiles',{method:'POST',body:JSON.stringify(data)});
+      dialog.close();this.account.close(true);this.account.accept(session);
+    }catch(error){$('local-profile-status').textContent=t(error.message);}
+    finally{dialog.inert=false;this.busy=false;}
+  }
   async refresh(){
     const id=this.account.user?.id;
     if(!id)return;
@@ -46,9 +94,10 @@ export class DesktopProfile {
       if(id!==this.account.user?.id)return;
       this.state=state;
       $('desktop-conflict').classList.toggle('hidden',!state.conflict);
-      $('desktop-link-open').textContent=state.linked?'Guardado en la nube':'Vincular cuenta online';
+      $('desktop-cloud-disconnect').classList.toggle('hidden',!state.signedIn);
       $('desktop-sync-status').textContent=state.conflict?'Hay dos versiones de la partida. Elige cuál seguir usando.':
-        state.error||(state.linked?(state.signedIn?(state.saved?'Partida respaldada en la nube.':'Esperando el primer respaldo…'):'Inicia sesión online para reanudar el respaldo.'):'Vincula una cuenta para respaldar tu partida y jugar online.');
+        !state.configured?'Falta configurar la dirección del servidor online.':
+        state.error||(state.linked?(state.signedIn?(state.saved?'Partida respaldada en la nube.':'Esperando el primer respaldo…'):'Inicia sesión online para reanudar el respaldo.'):'Inicia sesión o crea una cuenta para respaldar esta partida y jugar online.');
     }catch{}
   }
   renderLinkMode(){
@@ -58,8 +107,7 @@ export class DesktopProfile {
     field.disabled=!registering;
     $('desktop-cloud-password').autocomplete=registering?'new-password':'current-password';
   }
-  openLink(enterOnline=false){
-    this.enterOnline=enterOnline;
+  openLink(){
     const dialog=$('desktop-cloud-dialog');
     $('desktop-cloud-name').value=this.account.user?.username||'';
     $('desktop-cloud-password').value='';
@@ -85,16 +133,16 @@ export class DesktopProfile {
         return;
       }
       dialog.close();
-      if(kind==='connect'&&this.enterOnline)await this.openOnline();
+      void this.refresh();
     }catch(error){status.textContent=error.message;}
     finally{form.inert=false;this.busy=false;$('desktop-cloud-password').value='';}
   }
-  async openOnline(){
+  async openOnline(onReady){
     try{
       await this.account.request('/api/desktop/online',{method:'POST',body:'{}'});
+      onReady();
     }catch(error){
-      this.openLink(true);
-      $('desktop-connect-status').textContent=error.message;
+      this.account.callbacks.onError?.(error.message);
     }
   }
 }

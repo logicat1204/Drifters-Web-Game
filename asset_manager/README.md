@@ -1,6 +1,12 @@
-# Gestor de contenido de Touge
+# Gestor de contenido de R-Dream
 
 Desde la raíz del proyecto ejecuta `node asset_manager/server.mjs` y abre `http://127.0.0.1:4176`.
+
+## Laboratorio de avatares
+
+Abre [Laboratorio de avatares](http://127.0.0.1:4176/avatar-lab) desde el menú lateral. Elige la base masculina o femenina para montar las capas de Estudio o trabaja con los archivos de `assets/avatar_lab`. El tablero permite añadir, sustituir, aislar y ordenar capas, además de ajustar su posición, escala y opacidad. **Guardar borrador** conserva la composición en ese navegador y **Exportar PNG** guarda el resultado con transparencia.
+
+Coloca los nuevos PNG, WebP o JPG en subcarpetas de `assets/avatar_lab` y pulsa **Actualizar carpeta**. Para que **Montar conjunto de la carpeta** agrupe tus piezas, usa prefijos como `body`, `clothes`, `expression`, `hair` y `accessory`. Las imágenes con otros nombres también se pueden añadir individualmente desde la biblioteca. La guía de la base de prueba está en [assets/avatar_lab](../assets/avatar_lab/README.md).
 
 La interfaz organiza artículos por categorías. Pulsa **Editar** para modificar uno o el botón superior **Nuevo** para crearlo. El diálogo muestra un formulario, selectores de archivos y una vista previa. Los nombres de archivo, identificadores y manifiestos se generan al guardar.
 

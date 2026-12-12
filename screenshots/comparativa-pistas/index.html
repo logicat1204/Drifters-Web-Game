@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>R-Dream · Comparativa de pistas</title>
+<style>
+*{box-sizing:border-box}body{color:#eef4ff;background:#10141b;font:16px system-ui;margin:0}main{width:min(960px,94vw);margin:4vh auto}header,footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+b{font-size:25px;letter-spacing:-1px;font-style:italic}b em{color:#ff5948}small,span,label{font:600 12px monospace;letter-spacing:1.2px;text-transform:uppercase}
+select,button{font:inherit;color:inherit;border:1px solid #485361;background:#19202c;padding:9px 14px;cursor:pointer;border-radius:5px}button:hover{background:#334254}section{position:relative;aspect-ratio:16/9;overflow:hidden;background:black;margin:20px 0 14px;--split:38%}img,input{position:absolute;width:100%;height:100%;inset:0;margin:0}#before{clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+input{opacity:0;cursor:ew-resize}section:focus-within{outline:2px solid #ffbd54}span{position:absolute;top:14px;left:14px;background:#111923de;padding:7px 10px}#now{left:auto;right:14px;background:#d73f30}i{position:absolute;left:var(--split);height:100%;border-left:2px solid white;pointer-events:none;box-shadow:0 0 8px #121722}
+i:after{content:"↔";font:22px system-ui;color:black;background:white;border-radius:50%;position:absolute;top:50%;left:-20px;width:38px;height:38px;display:grid;place-items:center}p{color:#bcc8da;font-size:14px}small{color:#ffb867}select{max-width:90vw}section.single :is(i,input,#before,#old){display:none}
+</style>
+<main>
+<header><b><em>R</em>-DREAM</b><label>Tramo <select id="scene"></select></label></header>
+<section>
+<img id="after" alt="Escenario actualizado">
+<img id="before" alt="Escenario anterior">
+<span id="old">Antes</span><span id="now">Ahora</span><i></i>
+<input type="range" min="0" max="100" value="38" aria-label="Porcentaje de la versión anterior">
+</section>
+<footer><button id="prev">← Anterior</button><small></small><button id="next">Siguiente →</button></footer>
+<p></p>
+</main>
+<script>
+const shots=[
+ ["ladera-usui","Usui · Muro exterior",true],
+ ["ladera-akina2","Akina · Inicio de la ladera",false],
+ ["ladera-iroha","Irohazaka · Roca y arces",false],
+ ["ladera-momiji","Momiji · Talud",true],
+ ['pueblo','Manazuru · Pueblo'],['bosque','Akina · Bosque'],['costa','Manazuru · Costa'],
+ ['salida','Akina · Salida'],['meta','Manazuru · Meta'],['otono','Irohazaka · Otoño'],
+ ['ciudad','Atami · Ciudad'],['noche','Akina · Noche'],['puente','Usui · Curva',true],
+ ['lago','Ashinoko · Ribera',true],['tunel','Akagi · Túnel',true],
+ ['pueblo-camara','Manazuru · Cámara baja',false,true],['ciudad-noche','Atami · Luces',true,true],
+ ['lluvia','Ashinoko · Lluvia',true,true]
+];
+const get=q=>document.querySelector(q),menu=get('select'),view=get('section'),range=get('input');
+shots.forEach(([key,title])=>menu.add(new Option(title,key)));
+function show(index){
+ menu.selectedIndex=(index+shots.length)%shots.length;
+ const [key,title,extras,single]=shots[menu.selectedIndex];
+ get('#after').src='road-final-'+key+'.png';
+ if(!single)get('#before').src='road-before-'+key+'.png';
+ view.classList.toggle('single',!!single);
+ get('small').textContent=(menu.selectedIndex+1)+' / '+shots.length;
+ get('p').textContent=(single?'Vista actual. ':'Arrastra la línea para comparar ambos escenarios. ')+(key.startsWith('ladera-')?'Corrección de muros y laderas.':extras?'La captura incluye los extras gráficos.':'Capturas del escenario base.');
+}
+range.oninput=()=>view.style.setProperty('--split',range.value+'%');
+menu.onchange=()=>show(menu.selectedIndex);
+get('#prev').onclick=()=>show(menu.selectedIndex-1);
+get('#next').onclick=()=>show(menu.selectedIndex+1);
+show(0);
+</script>
+</html>

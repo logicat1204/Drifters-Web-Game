@@ -63,7 +63,7 @@ test('purchases are permanent, gender-scoped, atomic and idempotent',async()=>{
     for(const stage of CAMPAIGN_STAGES.slice(0,7))win(store,user,stage);
     const before=store.user(user.id).coins,bought=store.buy(user.id,'car','180sx');assert.equal(bought.user.coins,before-900);assert.equal(store.buy(user.id,'car','180sx').user.coins,before-900);assert.equal(store.updateProfile(user.id,{defaultCar:'180sx'}).defaultCar,'180sx');
     assert.throws(()=>store.updateProfile(user.id,{avatar:{...defaultAvatar('female'),outfit:'bikini'}}),/inventario/);
-    store.buy(user.id,'cosmetic','female.outfit.bikini');store.updateProfile(user.id,{avatar:{...defaultAvatar('female'),outfit:'bikini'}});assert.equal(store.user(user.id).avatar.outfit,'bikini');
+    store.buy(user.id,'cosmetic','female.outfit.bikini');store.updateProfile(user.id,{avatar:{...defaultAvatar('female'),outfit:'bikini'}});assert.equal(store.user(user.id).avatar.outfit,'clothes-19');assert.ok(store.user(user.id).cosmetics.includes('female.outfit.bikini'));
     assert.throws(()=>store.buy(user.id,'cosmetic','male.outfit.bikini'),/inválido/);
     const coins=store.user(user.id).coins;store.db.exec("CREATE TRIGGER fail_purchase BEFORE INSERT ON inventory WHEN NEW.item_id='male.hair.racer-cap' BEGIN SELECT RAISE(ABORT,'test rollback'); END;");assert.throws(()=>store.buy(user.id,'cosmetic','male.hair.racer-cap'),/rollback/);assert.equal(store.user(user.id).coins,coins);assert.ok(!store.user(user.id).cosmetics.includes('male.hair.racer-cap'));
     assert.ok(COSMETICS.filter(c=>!c.starter).length>=25);

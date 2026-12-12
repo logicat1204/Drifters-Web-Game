@@ -41,7 +41,7 @@ Las 22 exportaciones nuevas suman aproximadamente 17,9 MB, pero se solicitan por
 
 Pintura, capó oscuro, llantas, franjas, Apex Line y alerón GT siguen disponibles. El alerón GT sustituye al de serie para evitar dos alerones superpuestos. Las ruedas giran con el avance interpolado y el eje delantero responde a la dirección. H controla las luces y abre/cierra los faros de los coches que los tienen escamoteables. Las ruedas del coche de la introducción también reciben su avance animado.
 
-No se modifican física, perfiles, dificultad, economía, coches poseídos, mejoras guardadas ni mensajes de red. El modelo de Ddiaz Design continúa exclusivamente en el menú principal, con su crédito y condiciones existentes.
+La actualización visual conserva la física, los perfiles, la dificultad, la economía, los coches poseídos, las mejoras guardadas y los mensajes de red.
 
 ## Reproducción y pruebas
 

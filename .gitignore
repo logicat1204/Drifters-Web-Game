@@ -9,4 +9,5 @@ data/
 .env.atlas-tmp
 test-results/
 /release/
+/servidor-online.json
 /.archive-avatar-experiments/

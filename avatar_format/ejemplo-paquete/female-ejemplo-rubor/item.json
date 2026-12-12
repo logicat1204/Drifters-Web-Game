@@ -1,0 +1,12 @@
+{
+  "id": "female.makeup.ejemplo-rubor",
+  "base": "female",
+  "slot": "makeup",
+  "rig": "portrait-v2-female",
+  "name": "Rubor de ejemplo",
+  "price": 120,
+  "rarity": "common",
+  "layers": {
+    "image": "image.png"
+  }
+}

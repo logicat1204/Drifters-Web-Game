@@ -143,7 +143,7 @@ El esquema final definirá capas por categoría y su orden: cabello trasero, bas
 
 ### Flujo de incorporación
 
-Copiar paquete → validar/reindexar → publicar catálogo → aparece en tienda → comprar y equipar. En desarrollo se podrá refrescar el catálogo; en producción será preferible validar el paquete completo durante el despliegue y publicar una revisión coherente. Copiar archivos al proyecto local no los sube automáticamente a Render.
+Copiar paquete → validar/reindexar → publicar catálogo → aparece en tienda → comprar y equipar. En desarrollo se podrá refrescar el catálogo. Para distribuir el catálogo, valida el paquete completo e inclúyelo en la siguiente versión portable o despliegue web.
 
 ### Criterio de cierre
 

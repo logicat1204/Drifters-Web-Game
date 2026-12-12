@@ -16,7 +16,12 @@ test('far foliage is linked only to its original sector and height band',()=>{
   spans.push({kind,sector,baseY,first:data.length/14,count});
   for(let i=0;i<count;i++)data.push(sector,baseY,i,...Array(11).fill(0));
  }
+ data[0]=15.1;
+ const gpu=new Float32Array(data.length);
+ const packed=packScene(data,spans,gpu);
  const [low,high,other,far]=packScene(data,spans);
+ assert.deepEqual(gpu,new Float32Array(data));
+ assert.deepEqual(packed,[low,high,other,far]);
  assert.equal(high.farLod,far);
  assert.equal(low.farLod,undefined);
  assert.equal(other.farLod,undefined);

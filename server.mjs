@@ -29,6 +29,9 @@ export const server = http.createServer(async (req, res) => {
   try {
     if(desktopMode&&!accounts.desktop?.allows(req)){res.writeHead(403).end();return;}
     const requestUrl=new URL(req.url,'http://localhost');
+    if(desktopMode&&requestUrl.pathname.startsWith('/api/')&&!['GET','HEAD'].includes(req.method)){
+      res.once('finish',()=>{if(res.statusCode<300)accounts.desktop.scheduleSync();});
+    }
     if(await accounts.handle(req,res,requestUrl,onlineService))return;
     if (!['GET', 'HEAD'].includes(req.method)) { res.writeHead(405).end(); return; }
     const pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
@@ -81,6 +84,6 @@ export const online=onlineService=desktopMode?null:attachOnline(server,{accounts
 if(store.remote)server.once('close',()=>void store.close());
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const port = Number(process.env.PORT) || 4173;
-  server.listen(port, process.env.HOST||'0.0.0.0', () => console.log(`\n  TOUGE / AFTER HOURS\n  Juega en http://127.0.0.1:${port}\n  Online: WebSocket /online · hasta 4 jugadores\n  Musica: ${songsRoot}\n  Ctrl+C para detener.\n`));
+  server.listen(port, process.env.HOST||'0.0.0.0', () => console.log(`\n  R-Dream\n  Juega en http://127.0.0.1:${port}\n  Online: WebSocket /online · hasta 4 jugadores\n  Musica: ${songsRoot}\n  Ctrl+C para detener.\n`));
   server.on('error', e => { console.error(e.code === 'EADDRINUSE' ? `El puerto ${port} esta ocupado. Usa otro: $env:PORT=4174; npm start` : e.message); if(store.remote)void store.close();process.exitCode = 1; });
 }

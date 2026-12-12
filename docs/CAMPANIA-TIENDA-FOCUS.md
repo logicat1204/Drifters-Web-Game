@@ -24,7 +24,7 @@ Ashinoko tiene un perfil de niebla más cerrado: comienza a 8 m y oculta por com
 
 ## Retratos y cómics
 
-`scripts/build-campaign-assets.mjs` indexa los archivos existentes de `assets/campanias/` y genera `assets/campaign-media.json`. Las rutas conservan los nombres y mayúsculas originales y se codifican por segmentos para funcionar también en Linux/Render. Se incluyen **24 retratos y 24 cómics**. Si hay archivos con `comic` en el nombre, se usan como páginas en orden numérico; en las carpetas actuales con títulos descriptivos se toma la imagen de historia más grande y el otro archivo como retrato. Revisar el manifiesto si se añaden nombres ambiguos.
+`scripts/build-campaign-assets.mjs` indexa los archivos existentes de `assets/campanias/` y genera `assets/campaign-media.json`. Las rutas conservan los nombres y mayúsculas originales y se codifican por segmentos para funcionar también en Linux. Se incluyen **24 retratos y 24 cómics**. Si hay archivos con `comic` en el nombre, se usan como páginas en orden numérico; en las carpetas actuales con títulos descriptivos se toma la imagen de historia más grande y el otro archivo como retrato. Revisar el manifiesto si se añaden nombres ambiguos.
 
 Antes de iniciar cada duelo se abre el lector. **Continuar**, fijo abajo a la derecha, avanza de página o inicia la carrera. Ampliar permite leer la página a mayor tamaño; Volver cancela sin iniciar un intento. El reloj del intento del servidor empieza después del cómic. Las presentaciones vuelven a mostrarse al repetir un nivel. Los diálogos de las imágenes son contenido narrativo; no cambian el orden o las reglas de la guía.
 
@@ -103,4 +103,4 @@ npm run test:focus-visual
 
 Las pruebas usan datos temporales/en memoria. Las de navegador admiten `PLAYWRIGHT_MODULE` y `BROWSER_EXECUTABLE`; el generador de PNG admite `SHARP_MODULE`. `test:focus-visual` es una escena de prueba aislada del renderizador real, no envía partidas ni concede saldo. Las capturas de comprobación quedan en `screenshots/campania-*.png` y `screenshots/focus-*.png`.
 
-El despliegue incluye tanto `assets/campaign-media.json` como las imágenes referenciadas y los nuevos PNG. No es necesario ejecutar Sharp en Render si esos archivos ya se han generado e incluido en el repositorio. El servidor debe reiniciarse para cargar catálogo y migración nuevos.
+El despliegue incluye tanto `assets/campaign-media.json` como las imágenes referenciadas y los nuevos PNG. Sharp solo se usa para generar esos archivos. El servidor debe reiniciarse para cargar el catálogo y la migración nuevos.

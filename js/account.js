@@ -1,20 +1,14 @@
 import {ALL_CARS as CARS,ALL_TRACKS as TRACKS,STARTER_CARS,CAR_PROFILES} from './sim.mjs';
-import {AVATAR_OPTIONS,DEFAULT_AVATAR,avatarOptions,defaultAvatar,cosmeticId,installCosmetics,renderableAvatar,animeAvatar,ANIME_RIG} from './avatar.mjs';
-import {classicAvatar} from './avatar.mjs';
 import {AvatarEditor} from './avatar-editor.js';
-
-import {defaultAvatar3D,toAvatar3D,avatar3DSelectionKey} from './avatar-3d.mjs';
+import {defaultStudioAvatar,studioAvatarForProfile} from './studio-avatar.mjs';
 import {FOCUS_TYPES} from './focus.mjs';
 import {DesktopProfile} from './desktop-profile.js';
+import {language,t} from './i18n.js';
 const $=id=>document.getElementById(id),time=s=>{const ms=Math.floor(s*1000);return `${Math.floor(ms/60000)}′${String(Math.floor(ms/1000)%60).padStart(2,'0')}″${String(ms%1000).padStart(3,'0')}`;};
-const label={base:'BASE',skin:'TONO DE PIEL',hair:'CABELLO',hairColor:'COLOR DEL CABELLO',eyes:'OJOS',mouth:'LABIOS',outfit:'ROPA',outfitColor:'COLOR DE ROPA',accessory:'ACCESORIO',makeup:'MAQUILLAJE',bottom:'ROPA INFERIOR',bottomColor:'COLOR INFERIOR'};
-const cosmeticLabels={outfit:'Ropa',hair:'Cabello',eyes:'Ojos',mouth:'Labios',accessory:'Accesorios',makeup:'Maquillaje'};
-const cosmeticColors={outfit:'outfitColor',hair:'hairColor'};
 export class AccountClient {
   constructor(callbacks={}){
-    this.callbacks=callbacks;this.user=null;this.csrf=null;this.ready=false;this.authMode='login';this.draft={...DEFAULT_AVATAR};this.recordRequest=0;
+    this.callbacks=callbacks;this.user=null;this.csrf=null;this.ready=false;this.authMode='login';this.draft=defaultStudioAvatar('male');this.recordRequest=0;
     this.backgrounds=[];
-    for(const [key,items] of Object.entries(AVATAR_OPTIONS)){const field=document.createElement('label');field.textContent=label[key];const select=document.createElement('select');select.id='avatar-'+key;select.setAttribute('aria-label',label[key]);for(const [id,name] of items)select.add(new Option(name,id));select.onchange=()=>{if(key==='base')this.changeBase(select.value);else this.draft[key]=select.value;this.preview();};field.append(select);$('avatar-options').append(field);}
     $('profile-display-name').oninput=()=>this.preview();
     for(const car of STARTER_CARS){
       const button=document.createElement('button'),code=document.createElement('strong'),style=document.createElement('small');
@@ -35,14 +29,7 @@ export class AccountClient {
     $('link-email-open').onclick=()=>this.openLinkEmail();$('link-email-close').onclick=()=>$('link-email-dialog').close();
     $('link-email-form').onsubmit=event=>{event.preventDefault();this.linkEmail();};
     $('background-prev').onclick=()=>this.moveBackground(-1);$('background-next').onclick=()=>this.moveBackground(1);
-    $('cosmetic-browse').onclick=()=>this.renderCosmetics(true);
-    $('cosmetic-color').onchange=event=>{this.draft[cosmeticColors[this.cosmeticSlot]]=event.target.value;this.refreshAvatarOptions();this.preview();this.renderCosmetics(!$('cosmetic-grid').classList.contains('hidden'));};
-    for(const [slot,title] of Object.entries(cosmeticLabels)){
-      const field=$('avatar-'+slot).parentElement,button=document.createElement('button');
-      button.type='button';button.className='secondary-button';button.textContent='Cambiar '+title.toLowerCase();button.onclick=()=>{this.cosmeticSlot=slot;this.renderCosmetics(false);$('cosmetic-dialog').showModal();};
-      field.after(button);field.hidden=true;
-      if(cosmeticColors[slot])$('avatar-'+cosmeticColors[slot]).parentElement.hidden=true;
-    }
+    $('background-selection').onclick=()=>this.openBackgrounds();
     $('account-close').onclick=()=>this.close();$('account-logout').onclick=()=>this.logout();
     $('profile-form').onsubmit=e=>{e.preventDefault();this.saveProfile();};$('profile-photo').onchange=()=>this.uploadPhoto();
     $('portrait-mode').onchange=()=>this.preview();
@@ -51,15 +38,14 @@ export class AccountClient {
     document.querySelectorAll('[data-license-tab]').forEach(b=>b.onclick=()=>this.tab(b.dataset.licenseTab));
     for(const id of ['records-track','records-car','records-source','records-weather','records-day','records-transmission'])$(id).onchange=()=>this.loadRecords();
     $('records-refresh').onclick=()=>this.loadRecords();$('auth-retry').onclick=()=>this.init();
-    $('account-panel').addEventListener('keydown',e=>{if(e.code==='Escape'&&this.user?.onboarded){e.stopPropagation();this.close();}if(e.key==='Tab'){const focus=[...$('account-panel').querySelectorAll('button,input,select')].filter(x=>!x.disabled&&x.getClientRects().length);if(e.shiftKey&&document.activeElement===focus[0]){e.preventDefault();focus.at(-1)?.focus();}else if(!e.shiftKey&&document.activeElement===focus.at(-1)){e.preventDefault();focus[0]?.focus();}}});
+    $('account-panel').addEventListener('keydown',e=>{if(e.target.closest('dialog[open]'))return;if(e.code==='Escape'&&this.user?.onboarded){e.stopPropagation();this.close();}if(e.key==='Tab'){const focus=[...$('account-panel').querySelectorAll('button,input,select')].filter(x=>!x.disabled&&x.getClientRects().length);if(e.shiftKey&&document.activeElement===focus[0]){e.preventDefault();focus.at(-1)?.focus();}else if(!e.shiftKey&&document.activeElement===focus.at(-1)){e.preventDefault();focus[0]?.focus();}}});
     this.desktopProfile=new DesktopProfile(this);
-    this.avatarEditor=new AvatarEditor(this);this.avatar3DEditor={hide(){}};this.mode('login');this.init();
+    this.avatarEditor=new AvatarEditor(this);this.mode('login');this.init();
   }
-  async request(url,options={}){const response=await fetch(url,{...options,headers:{...(options.body?{'Content-Type':'application/json'}:{}),...(this.csrf?{'X-CSRF-Token':this.csrf}:{}),...options.headers}});let data;try{data=await response.json();}catch{throw Error('El servidor no respondió. Revisa que JUGAR.bat siga abierto.');}if(!response.ok){if(response.status===401&&url!=='/api/login'&&url!=='/api/profile/email'&&!url.startsWith('/api/desktop/')){this.user=null;this.csrf=null;this.close(true);this.renderIdentity();this.callbacks.onSessionLost?.();}const error=Error(data.error||'No se pudo completar la acción.');error.status=response.status;throw error;}return data;}
-  async refreshCatalog(){const data=await this.request('/api/avatar/catalog');installCosmetics(data.items.filter(i=>i.pack));}
-  async init(){try{const [session]=await Promise.all([this.request('/api/session'),this.refreshCatalog(),this.loadBackgrounds()]);this.accept(session);$('auth-status').textContent='';$('auth-retry').classList.add('hidden');}catch(error){$('auth-status').textContent=error.message;$('auth-retry').classList.remove('hidden');}finally{this.ready=true;$('auth-submit').disabled=false;}}
-  accept(data){if(data.desktop&&!this.desktop)$('auth-remember').checked=false;this.desktop=data.desktop??this.desktop;this.user=data.user;this.csrf=data.csrf??this.csrf;this.renderIdentity();this.callbacks.onUser?.(this.user);if(this.user&&!this.user.onboarded&&!document.body.classList.contains('title-screen'))this.open(true);}
-  renderIdentity(){const user=this.user;document.body.classList.toggle('auth-required',!user?.onboarded);$('auth-gate').classList.toggle('hidden',!!user);$('account-close').classList.toggle('hidden',!user?.onboarded);this.focusNote();this.desktopProfile.update();if(this.desktop)$('legacy-login').classList.add('hidden');}
+  async request(url,options={}){const response=await fetch(url,{...options,headers:{'X-Touge-Language':language(),...(options.body?{'Content-Type':'application/json'}:{}),...(this.csrf?{'X-CSRF-Token':this.csrf}:{}),...options.headers}});let data;try{data=await response.json();}catch{throw Error(t('El servidor no respondió. Revisa que JUGAR.bat siga abierto.'));}if(!response.ok){if(response.status===401&&url!=='/api/login'&&url!=='/api/profile/email'&&!url.startsWith('/api/desktop/')){this.user=null;this.csrf=null;this.close(true);this.renderIdentity();this.callbacks.onSessionLost?.();}const error=Error(t(data.error||'No se pudo completar la acción.'));error.status=response.status;throw error;}return data;}
+  async init(){try{const [session]=await Promise.all([this.request('/api/session'),this.loadBackgrounds()]);this.accept(session);$('auth-status').textContent='';$('auth-retry').classList.add('hidden');}catch(error){$('auth-status').textContent=error.message;$('auth-retry').classList.remove('hidden');}finally{this.ready=true;$('auth-submit').disabled=false;}}
+  accept(data){if(data.desktop&&!this.desktop)$('auth-remember').checked=false;this.desktop=data.desktop??this.desktop;this.offlineEdition=data.offlineEdition??this.offlineEdition;this.user=data.user;this.csrf=data.csrf??this.csrf;this.renderIdentity();this.callbacks.onUser?.(this.user);if(this.user&&!this.user.onboarded&&!document.body.classList.contains('title-screen'))this.open(true);}
+  renderIdentity(){const user=this.user;document.body.classList.toggle('auth-required',!user?.onboarded);$('auth-gate').classList.toggle('hidden',!!user||!!this.offlineEdition);$('account-close').classList.toggle('hidden',!user?.onboarded);this.focusNote();this.desktopProfile.update();if(this.desktop)$('legacy-login').classList.add('hidden');}
   require(){if(this.user?.onboarded)return true;if(this.user)this.open(true);else $('auth-gate').classList.remove('hidden');return false;}
   mode(mode){
     this.authMode=mode;
@@ -125,13 +111,13 @@ export class AccountClient {
     const selection=this.backgrounds.find(background=>background.id===this.background);
     const request=this.backgroundPreview=Symbol();
     this.backgroundReady=false;
-    $('background-selection').textContent=selection?'Fondo '+selection.id:'Fondo original';
+    $('background-selection').textContent=this.backgroundName(selection);
     $('background-prev').disabled=$('background-next').disabled=!this.backgrounds.length;
     this.preview();
     const loaded=await this.applyBackground($('license-portrait-background'),this.background);
     if(request!==this.backgroundPreview)return;
     this.backgroundReady=loaded;
-    if(selection&&!loaded)$('background-selection').textContent=`Fondo ${selection.id} no disponible`;
+    if(selection&&!loaded)$('background-selection').textContent=t('Fondo no disponible');
     this.preview();
   }
   moveBackground(direction){
@@ -139,30 +125,36 @@ export class AccountClient {
     const current=Math.max(0,options.indexOf(this.background));
     this.background=options[(current+direction+options.length)%options.length];this.renderBackground();
   }
+  backgroundName(item){
+    if(!item)return t('Fondo original');
+    return item.name||t('Fondo')+' '+item.id;
+  }
+  openBackgrounds(){
+    const dialog=$('background-dialog');
+    $('background-grid').replaceChildren(...[null,...this.backgrounds].map(item=>{
+      const button=document.createElement('button'),label=document.createElement('span');
+      button.type='button';
+      button.setAttribute('aria-pressed',String(this.background===(item?.id??null)));
+      if(item){
+        const image=document.createElement('img');
+        image.src=item.url;image.alt='';image.loading='lazy';
+        button.append(image);
+      }else button.className='original-background';
+      label.textContent=this.backgroundName(item);button.append(label);
+      button.onclick=()=>{
+        this.background=item?.id??null;
+        dialog.close();
+        void this.renderBackground();
+      };
+      return button;
+    }));
+    dialog.showModal();
+    $('background-grid').querySelector('[aria-pressed="true"]')?.focus();
+  }
   portraitPreview(avatar,transparent=false){
-    if(avatar.version===3)return '/assets/avatars/3d/default-'+avatar.base+'.png';
     const params=new URLSearchParams(avatar);params.delete('version');if(transparent)params.set('transparent','1');return '/api/avatar/preview?'+params;
   }
-  renderCosmetics(gallery){
-    const slot=this.cosmeticSlot,items=avatarOptions(this.draft.base),current=this.draft[slot],color=cosmeticColors[slot];
-    const owned=items[slot].filter(([id])=>this.user.cosmetics.includes(cosmeticId(this.draft.base,slot,id)));
-    $('cosmetic-title').textContent=cosmeticLabels[slot];
-    $('cosmetic-name').textContent=owned.find(([id])=>id===current)?.[1]||'';
-    $('cosmetic-preview').src=this.portraitPreview(this.draft);
-    $('cosmetic-color-row').hidden=!color;
-    if(color){$('cosmetic-color').replaceChildren(...items[color].map(([id,name])=>new Option(name,id)));$('cosmetic-color').value=this.draft[color];}
-    $('cosmetic-browse').textContent=slot==='outfit'?'Cambiar ropa':'Ver inventario';
-    const grid=$('cosmetic-grid');grid.classList.toggle('hidden',!gallery);grid.replaceChildren();
-    if(!gallery)return;
-    for(const [id,title] of owned){
-      const button=document.createElement('button'),image=document.createElement('img'),name=document.createElement('span');
-      button.type='button';button.dataset.cosmetic=id;button.setAttribute('aria-pressed',String(id===current));
-      image.src=this.portraitPreview({...this.draft,[slot]:id});image.alt='';image.loading='lazy';name.textContent=title;
-      button.onclick=()=>{this.draft[slot]=id;this.refreshAvatarOptions();this.preview();this.renderCosmetics(false);$('cosmetic-browse').focus();};
-      button.append(image,name);grid.append(button);
-    }
-  }
-  open(first=false){if(!this.user)return;this.avatar3DEditor.hide();this.previousFocus=document.activeElement;$('account-panel').classList.remove('hidden');$('license-overlay').classList.remove('hidden');$('account-title').textContent=first?'TU PRIMERA LICENCIA.':'TU LICENCIA.';$('profile-username').textContent='@'+this.user.username;$('profile-display-name').value=this.user.displayName;$('profile-save').textContent=first&&!this.user.cars.length?'SIGUIENTE · ELEGIR AUTO ↗':'GUARDAR LICENCIA ↗';$('link-email-open').classList.toggle('hidden',this.user.hasEmail);this.background=this.user.licenseBackground;$('portrait-mode').value=this.user.portraitMode;this.draft=classicAvatar(this.user.avatar);this.baseDrafts={};this.formatDrafts={};this.refreshAvatarOptions();$('profile-status').textContent=first?'Confirma tu nombre y personaliza tu retrato.':'';this.tab('profile');this.renderBackground();$('profile-display-name').focus({preventScroll:true});$('account-panel').scrollTop=0;}
+  open(first=false){if(!this.user)return;this.previousFocus=document.activeElement;$('account-panel').classList.remove('hidden');$('license-overlay').classList.remove('hidden');$('account-title').textContent=first?'TU PRIMERA LICENCIA.':'TU LICENCIA.';$('profile-username').textContent='@'+this.user.username;$('profile-display-name').value=this.user.displayName;$('profile-save').textContent=first&&!this.user.cars.length?'SIGUIENTE · ELEGIR AUTO ↗':'GUARDAR LICENCIA ↗';$('link-email-open').classList.toggle('hidden',this.user.hasEmail);this.background=this.user.licenseBackground;$('portrait-mode').value=this.user.portraitMode;this.draft=studioAvatarForProfile(this.user.avatar);this.baseDrafts={};$('profile-status').textContent=first?'Confirma tu nombre y personaliza tu retrato.':'';this.tab('profile');this.renderBackground();$('profile-display-name').focus({preventScroll:true});$('account-panel').scrollTop=0;}
   openStarter(){
     $('starter-portrait').src=this.user.portraitUrl;
     $('starter-intro').textContent=this.user.displayName+', el auto que elijas se añadirá gratis a tu garaje.';
@@ -175,7 +167,7 @@ export class AccountClient {
     for(const button of $('starter-cars').children)button.setAttribute('aria-pressed',String(button.dataset.starterCar===car?.id));
     $('starter-preview').dataset.profile=car?.profile||'';
     $('starter-car-name').textContent=car?car.brand+' '+car.name:'Compara los tres autos';
-    $('starter-style').textContent=profile?profile.name+' · '+profile.description:'Selecciona un auto para ver su estilo y sus estadísticas.';
+    $('starter-style').textContent=profile?profile.name+' · '+t(profile.description):'Selecciona un auto para ver su estilo y sus estadísticas.';
     $('starter-specs').textContent=car?`${car.power} CV · ${car.weight} kg · ${car.drive}`:'';
     const labels=['Aceleración','Curvas','Velocidad punta'];
     $('starter-stats').replaceChildren(...(car?.stats.map((value,index)=>{
@@ -211,7 +203,6 @@ export class AccountClient {
     }catch(error){$('starter-status').textContent=error.message;}
     finally{this.savingStarter=confirm.disabled=back.disabled=choices.inert=false;}
   }
-  refreshAvatarOptions(){for(const [key,items] of Object.entries(avatarOptions(this.draft.base,this.draft.rig))){const select=$('avatar-'+key);if(!select)continue;const owned=items.filter(([id])=>!['hair','eyes','mouth','outfit','accessory','makeup','bottom'].includes(key)||!this.user?.cosmetics||this.user.cosmetics.includes(cosmeticId(this.draft.base,key,id)));select.replaceChildren(...owned.map(([id,name])=>new Option(name,id)));select.value=this.draft[key];}}
   openFocus(){
     if(!this.require())return;
     $('profile-focus-status').textContent='';
@@ -250,11 +241,14 @@ export class AccountClient {
     }catch(error){$('profile-focus-status').textContent=error.message;}
     finally{this.savingFocus=false;$('profile-focus-options').inert=false;}
   }
-  changeBase(base){this.baseDrafts??={};const rig=this.draft.rig||'portrait-v2';this.baseDrafts[rig+this.draft.base]={...this.draft};const {skin,hairColor,outfitColor}=this.draft;this.draft=this.baseDrafts[rig+base]||{...(this.draft.version===3?defaultAvatar3D(base):rig===ANIME_RIG?animeAvatar({base}):{...defaultAvatar(base),rig:'portrait-v2'}),skin,hairColor,outfitColor};this.refreshAvatarOptions();}
-  setAvatarFormat(rig){this.formatDrafts??={};this.formatDrafts[(this.draft.rig||'portrait-v2')+this.draft.base]={...this.draft};const base=this.draft.base;this.draft=this.formatDrafts[rig+base]||(rig==='vrm-v1'?defaultAvatar3D(base):rig===ANIME_RIG?animeAvatar({base}):{...defaultAvatar(base),rig:'portrait-v2'});this.refreshAvatarOptions();this.preview();}
-  close(force=false){if(!force&&!this.user?.onboarded)return;if(this.savingProfile&&!force)return;if(force)this.closeStarter();this.avatar3DEditor.hide();for(const id of ['profile-focus-dialog','link-email-dialog','cosmetic-dialog'])$(id).close();$('account-panel').classList.add('hidden');$('license-overlay').classList.add('hidden');this.previousFocus?.focus();}
+  changeBase(base){
+    if(base===this.draft.base)return;
+    this.baseDrafts[this.draft.base]=this.draft;
+    this.draft=this.baseDrafts[base]||defaultStudioAvatar(base);
+  }
+  close(force=false){if(!force&&!this.user?.onboarded)return;if(this.savingProfile&&!force)return;if(force)this.closeStarter();for(const id of ['profile-focus-dialog','link-email-dialog','background-dialog'])$(id).close();$('account-panel').classList.add('hidden');$('license-overlay').classList.add('hidden');this.previousFocus?.focus();}
   tab(tab){if(!this.user?.onboarded&&tab==='records')return;document.querySelectorAll('[data-license-tab]').forEach(b=>{b.setAttribute('aria-selected',String(b.dataset.licenseTab===tab));b.disabled=!this.user.onboarded&&b.dataset.licenseTab==='records';});$('license-profile').classList.toggle('hidden',tab!=='profile');$('license-records').classList.toggle('hidden',tab!=='records');if(tab==='records')this.loadRecords();}
-  preview(){const photo=$('portrait-mode').value==='photo',three=this.draft.version===3&&!photo;$('avatar-options').classList.toggle('hidden',photo);$('photo-options').classList.toggle('hidden',!photo);$('profile-preview').src=photo?(this.user.hasPhoto?'/api/profile/photo?v='+this.user.photoVersion:'/assets/avatars/v2/base-male.png'):this.draft.version===3&&this.user.avatar.version===3?this.user.portraitUrl:this.portraitPreview(this.draft,this.backgroundReady);this.avatarEditor.root.classList.toggle('hidden',photo||three);if(three)this.avatar3DEditor.render();else{if(this.avatar3DEditor.canvas)this.avatar3DEditor.hide();if(!photo)this.avatarEditor.render();}$('license-pilot-name').textContent=$('profile-display-name').value||this.user?.displayName||'Tu piloto';$('license-pilot-car').textContent=(CARS.find(c=>c.id===(this.user?.defaultCar||'ae86'))?.code||'AE86');}
+  preview(){const photo=$('portrait-mode').value==='photo';$('avatar-options').classList.toggle('hidden',photo);$('photo-options').classList.toggle('hidden',!photo);$('profile-preview').src=photo&&this.user.hasPhoto?'/api/profile/photo?v='+this.user.photoVersion:this.portraitPreview(this.draft,this.backgroundReady);if(!photo)this.avatarEditor.render();$('license-pilot-name').textContent=$('profile-display-name').value||this.user?.displayName||'Tu piloto';$('license-pilot-car').textContent=(CARS.find(c=>c.id===(this.user?.defaultCar||'ae86'))?.code||'AE86');}
   async uploadPhoto(){const file=$('profile-photo').files[0];if(!file)return;$('profile-save').disabled=true;$('profile-status').textContent='Preparando foto…';try{if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>8*1024*1024)throw Error('Elige una foto PNG, JPEG o WebP de hasta 8 MB.');const bitmap=await createImageBitmap(file);if(bitmap.width>12000||bitmap.height>12000){bitmap.close();throw Error('La imagen es demasiado grande.');}const canvas=document.createElement('canvas');canvas.width=512;canvas.height=640;const ctx=canvas.getContext('2d');ctx.fillStyle='#273c43';ctx.fillRect(0,0,512,640);const scale=Math.max(512/bitmap.width,640/bitmap.height),w=bitmap.width*scale,h=bitmap.height*scale;ctx.drawImage(bitmap,(512-w)/2,(640-h)/2,w,h);bitmap.close();const data=await this.request('/api/profile/photo',{method:'POST',body:JSON.stringify({image:canvas.toDataURL('image/jpeg',.86)})});this.user=data.user;this.renderIdentity();this.preview();$('profile-status').textContent='Foto cargada. Guarda tu perfil para usarla.';}catch(error){$('profile-status').textContent=error.message;}finally{$('profile-save').disabled=false;$('profile-photo').value='';}}
   async saveProfile(){
     if(this.savingProfile)return;
@@ -263,12 +257,6 @@ export class AccountClient {
     const values={displayName:$('profile-display-name').value,portraitMode:$('portrait-mode').value,avatar:{...this.draft},licenseBackground:this.background,complete:!choosing};
     try{
       this.savingProfile=true;$('profile-form').inert=true;$('account-logout').disabled=true;
-      if(values.avatar.version===3&&values.portraitMode==='avatar'){
-        $('profile-status').textContent='Preparando tu retrato 3D…';
-        try{values.avatarPortrait=await this.avatar3DEditor.capture(values.avatar);}catch(error){if(!this.user.avatarPortraitReady||this.user.avatar.version!==3||avatar3DSelectionKey(values.avatar)!==avatar3DSelectionKey(this.user.avatar))throw error;}
-      }
-      // Photo mode keeps the saved character recipe if it has not been rendered.
-      if(values.portraitMode==='photo'&&values.avatar.version===3)values.avatar=this.user.avatar;
       if(this.user?.id!==userId)throw Error('La sesión cambió. Abre de nuevo tu licencia.');
       $('profile-status').textContent='Guardando tu licencia…';
       const data=await this.request('/api/profile',{method:'PATCH',body:JSON.stringify(values)});

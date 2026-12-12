@@ -4,7 +4,7 @@
 
 ## Alcance
 
-Se sustituyen visualmente **AE86**, **AE86 Project D / carbon** y **AE86 de dos puertas** por geometría original. Los demás coches conservan sus modelos actuales. El GLB descargado de Ddiaz Design permanece dedicado a la exhibición del menú principal y no interviene en esta construcción.
+Se sustituyen visualmente **AE86**, **AE86 Project D / carbon** y **AE86 de dos puertas** por geometría original. Los demás coches conservan sus modelos actuales.
 
 La nueva malla tiene perfil de carrocería propio, aletas con pasos de rueda abiertos, marcos de ventanilla, techo curvado, capó separado, parachoques panda, parrilla, faros escamoteables, pilotos traseros por segmentos, espejos, escape y rotulación. Se distinguen el portón de tres puertas y la trasera de dos puertas. Las ruedas incorporan perfil de neumático, llanta de ocho radios con volumen, disco y tornillería. Bajo los cristales hay una cabina sencilla con asientos y salpicadero; no se pretende todavía un interior detallado a escala de primera persona. La vista de conductor existente sigue funcionando.
 

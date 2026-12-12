@@ -31,21 +31,27 @@ async function save(page,car){
 }
 try{
   const host=await pageFor();await register(host,'ConceptPilot24','Akina Runner');
-  await host.getByRole('combobox',{name:'Estilo de avatar'}).selectOption('portrait-v2');
-  await chooseCosmetic(host,'hair','spiked');await chooseCosmetic(host,'accessory','cap');
+  assert.equal(await host.getByRole('combobox',{name:'Estilo de avatar'}).count(),0);
+  await chooseCosmetic(host,'hair','hair-09');await chooseCosmetic(host,'accessory','accessory-07');
   await host.getByRole('button',{name:'MUJER',exact:true}).click();
-  assert.deepEqual(await host.locator('#avatar-hair option').evaluateAll(options=>options.map(o=>o.value)),['bob','long','ponytail','wavy']);
-  assert.equal(await host.locator('#avatar-accessory option[value=cap]').count(),0);assert.equal(await host.locator('#avatar-hair').inputValue(),'bob');
-  await host.locator('[data-choice="skin:#a66e4f"]').click();await chooseCosmetic(host,'hair','ponytail');await chooseCosmetic(host,'eyes','soft');await chooseCosmetic(host,'mouth','defined');await chooseCosmetic(host,'outfit','hoodie');await chooseCosmetic(host,'accessory','glasses');
-  await host.getByRole('button',{name:'HOMBRE',exact:true}).click();assert.equal(await host.locator('#avatar-hair').inputValue(),'spiked');assert.equal(await host.locator('#avatar-accessory').inputValue(),'cap');
+  await host.locator('#avatar-tab-hair').click();assert.equal(await host.locator('#avatar-piece-grid button').count(),20);
+  await host.locator('[data-choice="skin:light-tan"]').click();await chooseCosmetic(host,'hair','hair-17');await chooseCosmetic(host,'expression','expression-20');await chooseCosmetic(host,'outfit','clothes-19');await chooseCosmetic(host,'accessory','accessory-02');
+  await host.getByRole('button',{name:'HOMBRE',exact:true}).click();
+  assert.equal(await host.locator('[data-choice="accessory:accessory-07"]').getAttribute('aria-pressed'),'true');
+  await host.locator('#avatar-tab-hair').click();assert.equal(await host.locator('#avatar-piece-grid button').count(),10);
+  assert.equal(await host.locator('[data-choice="hair:hair-09"]').getAttribute('aria-pressed'),'true');
   await host.locator('#profile-preview').evaluate(img=>img.decode());await host.screenshot({path:path.join(root,'screenshots/licencia-avatar-hombre.png')});
-  await host.getByRole('button',{name:'MUJER',exact:true}).click();assert.equal(await host.locator('#avatar-hair').inputValue(),'ponytail');assert.equal(await host.locator('#avatar-accessory').inputValue(),'glasses');assert.equal(await host.locator('#avatar-skin').inputValue(),'#a66e4f');
+  await host.getByRole('button',{name:'MUJER',exact:true}).click();
+  assert.equal(await host.locator('[data-choice="hair:hair-17"]').getAttribute('aria-pressed'),'true');
+  assert.equal(await host.locator('[data-choice="skin:light-tan"]').getAttribute('aria-pressed'),'true');
+  await host.locator('#background-selection').click();
+  await host.getByRole('button',{name:'Laguna luminosa',exact:true}).click();
   await host.locator('#profile-preview').evaluate(img=>img.decode());await host.screenshot({path:path.join(root,'screenshots/licencia-avatar-editor.png')});await save(host,'r32');
-  const me=await (await host.request.get(base+'/api/session')).json();assert.equal(me.user.defaultCar,'r32');assert.equal(me.user.avatar.base,'female');assert.equal(me.user.displayName,'Akina Runner');
+  const me=await (await host.request.get(base+'/api/session')).json();assert.equal(me.user.defaultCar,'r32');assert.equal(me.user.avatar.base,'female');assert.equal(me.user.displayName,'Akina Runner');assert.equal(me.user.licenseBackground,'301');
   store.db.prepare('UPDATE wallets SET balance=850 WHERE user_id=?').run(me.user.id);store.buy(me.user.id,'car','mr2');
   await host.reload();await host.locator('#title-enter').click();
   await host.locator('#main-menu-actions [data-action=garage]').click();const carSaved=host.waitForResponse(r=>r.url().endsWith('/api/profile')&&r.request().method()==='PATCH');await host.locator('#car-picker .car-card').nth(1).click();assert.equal((await (await carSaved).json()).user.defaultCar,'mr2');
-  await openLicense(host);assert.equal(await host.locator('#avatar-hair').inputValue(),'ponytail');assert.equal(await host.locator('#avatar-eyes').inputValue(),'soft');await host.locator('#portrait-mode').selectOption('photo');await host.locator('#profile-photo').setInputFiles(path.join(root,'assets/avatars/v2/base-female.png'));await host.locator('#profile-status').filter({hasText:'Foto cargada'}).waitFor();await save(host);assert.equal((await (await host.request.get(base+'/api/session')).json()).user.portraitMode,'photo');
+  await openLicense(host);await host.locator('#avatar-tab-hair').click();assert.equal(await host.locator('[data-choice="hair:hair-17"]').getAttribute('aria-pressed'),'true');await host.locator('#avatar-tab-expression').click();assert.equal(await host.locator('[data-choice="expression:expression-20"]').getAttribute('aria-pressed'),'true');await host.locator('#portrait-mode').selectOption({label:'Usar imagen personalizada'});await host.locator('#profile-photo').setInputFiles(path.join(root,'assets/avatars/studio/female/body.png'));await host.locator('#profile-status').filter({hasText:'Foto cargada'}).waitFor();await save(host);assert.equal((await (await host.request.get(base+'/api/session')).json()).user.portraitMode,'photo');
   await openLicense(host);await host.locator('#account-logout').click();await host.locator('#auth-gate').waitFor({state:'visible'});await host.locator('#auth-email').fill('conceptpilot24@example.test');await host.locator('#auth-password').fill('DisposablePassword24');await host.locator('#auth-submit').click();await waitHidden(host.locator('#auth-gate'));await waitHidden(host.locator('#account-panel'));
   const restored=await (await host.request.get(base+'/api/session')).json();assert.equal(restored.user.defaultCar,'mr2');assert.equal(restored.user.portraitMode,'photo');
   const r=createRace(CARS[3],makeTrack(TRACKS[0]),{mode:'time'});Object.assign(r,{s:r.track.length,elapsed:132.456,finished:true,won:true});r.skill.points=1200;store.addRun('ui-record',me.user.id,r);

@@ -4,10 +4,12 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {randomUUID,createHash} from 'node:crypto';
 import {itemCatalog} from './catalog.mjs';
+import {defaultStudioAvatar,studioOptions,studioLayers,STUDIO_AVATAR_DIR} from '../js/studio-avatar.mjs';
+import {STUDIO_SHOP} from '../js/studio-shop.mjs';
 
 const root=await realpath(fileURLToPath(new URL('../',import.meta.url)));
 const port=Number(process.env.ASSET_MANAGER_PORT)||4176,host=`127.0.0.1:${port}`,origin=`http://${host}`;
-const folders=['assets/cards','assets/shop/packs','assets/avatars','songs/shop','songs/menu','campaign_files'];
+const folders=['assets/cards','assets/shop/packs','assets/avatars','assets/avatar_lab','songs/shop','songs/menu','campaign_files'];
 const sources=['js/campaign-events.mjs','js/avatar.mjs','js/dealership.mjs','js/tuning.mjs','js/vehicles.mjs','js/sim.mjs','server/collectibles.mjs'];
 const editable=/\.(json|mjs|md)$/i,media=/\.(png|jpe?g|webp|mp3|opus|ogg|wav|m4a|flac|aac|webm)$/i;
 const hash=b=>createHash('sha256').update(b).digest('hex');
@@ -56,6 +58,22 @@ export const server=http.createServer(async(req,res)=>{
   try{
     if(req.headers.host!==host||req.headers.origin&&req.headers.origin!==origin)throw error('Origen no permitido.',403);
     const url=new URL(req.url,origin),file=url.searchParams.get('file');
+    if(url.pathname==='/api/avatar-lab'&&req.method==='GET'){
+      const selection=url.searchParams.get('base');
+      const base=selection==='female'||selection==='studio'?'female':'male';
+      const options=studioOptions(base,'es',STUDIO_SHOP.map(item=>item.id));
+      const avatar=defaultStudioAvatar(base);
+      for(const [key,items] of Object.entries(options)){
+        const value=url.searchParams.get(key);
+        if(key!=='base'&&items.some(([id])=>id===value))avatar[key]=value;
+      }
+      const layers=studioLayers(avatar).map(({url,colorMatrix})=>({
+        file:url.slice(1),colorMatrix
+      }));
+      const files=(await Promise.all([scan('assets/avatar_lab'),scan(STUDIO_AVATAR_DIR.slice(1))])).flat()
+        .filter(file=>/\.(png|jpe?g|webp)$/i.test(file));
+      json(200,{avatar,options,layers,files,size:'480x640'});return;
+    }
     if(url.pathname==='/api/items'&&req.method==='GET'){await edits;json(200,await catalog.list());return;}
     if(url.pathname==='/api/items'&&['PUT','DELETE'].includes(req.method)){
       if(req.headers.origin!==origin)throw error('Origen requerido.',403);
@@ -93,8 +111,9 @@ export const server=http.createServer(async(req,res)=>{
       json(200,{ok:true,revision:hash(bytes)});return;
     }
     if(req.method!=='GET')throw error('Método no admitido.',405);
-    const location=url.pathname==='/preview'?await target(file):path.join(root,'asset_manager',{'/':'index.html','/app.js':'app.js','/style.css':'style.css'}[url.pathname]||'');
-    if(url.pathname!=='/preview'&&!['/','/app.js','/style.css'].includes(url.pathname))throw error('No encontrado.',404);
+    const pages={'/':'index.html','/app.js':'app.js','/style.css':'style.css','/avatar-lab':'avatar-lab.html','/avatar-lab.js':'avatar-lab.js','/avatar-lab.css':'avatar-lab.css'};
+    if(url.pathname!=='/preview'&&!Object.hasOwn(pages,url.pathname))throw error('No encontrado.',404);
+    const location=url.pathname==='/preview'?await target(file):path.join(root,'asset_manager',pages[url.pathname]);
     if(url.pathname==='/preview'&&!media.test(file))throw error('Vista previa no disponible.');
     const bytes=await readFile(location);res.writeHead(200,{'Content-Type':types[path.extname(location)]||'application/octet-stream','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(bytes);
   }catch(e){json(e.code==='ENOENT'?404:e.status||400,{error:e.message});}

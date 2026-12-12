@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFile,mkdir} from 'node:fs/promises';
 import {chromium} from 'playwright';
 import {openPlayMode} from './helpers/play-mode.mjs';
-process.env.DB_PATH=':memory:';process.env.DB_BACKEND='sqlite';process.env.PUBLIC_URL='';process.env.RENDER_EXTERNAL_URL='';
+process.env.DB_PATH=':memory:';process.env.DB_BACKEND='sqlite';process.env.PUBLIC_URL='';
 const {server,store,accounts,online}=await import('../server.mjs');
 const game=await readFile(new URL('../js/game.js',import.meta.url),'utf8');
 const driver=(await readFile(new URL('./helpers/reference-driver.mjs',import.meta.url),'utf8')).replaceAll('../../js/','/js/');

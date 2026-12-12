@@ -5,6 +5,7 @@ import {server,store,accounts} from '../server.mjs';
 import {CARS,TRACKS,createRace,makeTrack,updateRace} from '../js/sim.mjs';
 import {RunRecorder} from '../js/replay.mjs';
 import {defaultAvatar} from '../js/avatar.mjs';
+import {defaultStudioAvatar,studioOptions} from '../js/studio-avatar.mjs';
 import {driverInput} from './helpers/reference-driver.mjs';
 let base,id=0;
 before(async()=>{await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));base=`http://127.0.0.1:${server.address().port}`;});
@@ -37,12 +38,14 @@ test('legacy accounts can link one unique email and continue with the same licen
 });
 test('license background catalog validates selection and stores the identifier',async()=>{
   const {backgrounds}=await(await request('/api/license-backgrounds')).json();
-  assert.deepEqual(backgrounds.slice(0,3).map(item=>item.id),['001','002','003']);
+  assert.deepEqual(backgrounds.slice(0,15).map(item=>item.id),Array.from({length:15},(_,index)=>String(301+index)));
+  assert.equal(backgrounds[0].name,'Laguna luminosa');
+  assert.deepEqual(backgrounds.slice(-3).map(item=>item.id),['001','002','003']);
   const session=await register();
   assert.equal((await request('/api/profile','PATCH',{licenseBackground:'99999999'},session)).status,400);
-  const result=await request('/api/profile','PATCH',{licenseBackground:'001'},session);
-  assert.equal(result.status,200);assert.equal((await result.json()).user.licenseBackground,'001');
-  assert.equal((await(await request('/api/session','GET',null,session)).json()).user.licenseBackground,'001');
+  const result=await request('/api/profile','PATCH',{licenseBackground:'301'},session);
+  assert.equal(result.status,200);assert.equal((await result.json()).user.licenseBackground,'301');
+  assert.equal((await(await request('/api/session','GET',null,session)).json()).user.licenseBackground,'301');
 });
 test('CSRF and origin checks protect profile writes; identity and car cannot be forged through protected routes',async()=>{
   const s=await register();assert.equal((await request('/api/profile','PATCH',{complete:true},s,{'X-CSRF-Token':'wrong'})).status,403);assert.equal((await request('/api/profile','PATCH',{complete:true},s,{Origin:'https://attacker.example'})).status,403);
@@ -60,10 +63,50 @@ test('portrait uploads accept bounded images, reject SVG and invalid images, and
 });
 
 test('HTTP avatar catalog separates bases and preview rejects invalid combinations before sending image headers',async()=>{
-  const catalog=await (await request('/api/avatar/catalog')).json();assert.equal(catalog.version,2);assert.ok(catalog.options.female.hair.some(([id])=>id==='ponytail'));assert.ok(!catalog.options.male.hair.some(([id])=>id==='ponytail'));
+  const catalog=await (await request('/api/avatar/catalog')).json();assert.equal(catalog.version,2);assert.equal(catalog.options.female.hair.length,20);assert.equal(catalog.options.male.hair.length,10);
+  assert.equal((await request('/api/avatar/preview?base=female&rig=portrait-v2')).status,400);
   assert.equal((await request('/api/avatar/preview?base=female')).headers.get('content-type'),'image/svg+xml');
-  const invalid=await request('/api/avatar/preview?base=male&hair=ponytail');assert.equal(invalid.status,400);assert.match((await invalid.json()).error,/hair/);
+  const invalid=await request('/api/avatar/preview?base=male&hair=hair-20');assert.equal(invalid.status,400);assert.match((await invalid.json()).error,/hair/);
   const s=await register();assert.equal((await request('/api/profile','PATCH',{avatar:{...defaultAvatar('female'),accessory:'cap'}},s)).status,400);
+});
+test('the shop switches clothes with the saved avatar and preserves both inventories',async()=>{
+  const userFixture=await store.register('ShopWardrobeTest','http-password-24');
+  const {token,csrf}=store.createSession(userFixture.id);
+  const s={cookie:'touge_session='+token,csrf};
+  store.db.prepare('UPDATE wallets SET balance=3000 WHERE user_id=?').run(userFixture.id);
+  const shop=async()=> (await (await request('/api/shop','GET',null,s)).json()).cosmetics;
+  const buy=id=>request('/api/shop/buy','POST',{kind:'cosmetic',id},s);
+  const save=avatar=>request('/api/profile','PATCH',{avatar},s);
+  const male=defaultStudioAvatar('male'),female=defaultStudioAvatar('female');
+  const maleClothes=await shop();
+  assert.equal(maleClothes.length,10);
+  assert.ok(maleClothes.every(item=>item.bases[0]==='male'));
+  assert.equal((await buy('studio.female.outfit.boutique-01')).status,409);
+  const maleOutfit=maleClothes[0],boughtMale=await buy(maleOutfit.id);
+  assert.equal(boughtMale.status,200);
+  assert.equal((await boughtMale.json()).user.coins,3000-maleOutfit.price);
+
+  assert.equal((await save(female)).status,200);
+  const femaleClothes=await shop();
+  assert.equal(femaleClothes.length,10);
+  assert.ok(femaleClothes.every(item=>item.bases[0]==='female'));
+  const item=femaleClothes[0],avatar={...female,outfit:item.key};
+  assert.equal((await buy(maleClothes[1].id)).status,409);
+  assert.equal((await save(avatar)).status,400);
+  const boughtFemale=await buy(item.id);
+  assert.equal(boughtFemale.status,200);
+  const {user}=await boughtFemale.json();
+  assert.ok(studioOptions('female','es',user.cosmetics).outfit.some(([key])=>key===item.key));
+  assert.equal(user.coins,3000-maleOutfit.price-item.price);
+  const duplicate=await (await buy(item.id)).json();
+  assert.equal(duplicate.alreadyOwned,true);
+  assert.equal(duplicate.user.coins,user.coins);
+  const equipped=await save(avatar);
+  assert.equal(equipped.status,200);
+  assert.deepEqual((await equipped.json()).user.avatar,avatar);
+  assert.equal((await save({...male,outfit:maleOutfit.key})).status,200);
+  assert.deepEqual((await shop()).map(({id})=>id),maleClothes.map(({id})=>id));
+  assert.equal((await save(avatar)).status,200);
 });
 test('logout invalidates the actual cookie; records stay isolated to their authenticated owner',async()=>{
   const a=await register(),b=await register();await request('/api/profile','PATCH',{complete:true},a);await request('/api/profile','PATCH',{complete:true},b);

@@ -1,0 +1,12 @@
+.lab{max-width:1520px;margin:auto;padding:24px}.lab h1{margin:10px 0 22px}.lab h2{margin:0 0 12px}
+.lab-grid{display:grid;grid-template-columns:minmax(220px,1fr) minmax(270px,1.4fr) minmax(245px,1fr);gap:18px;align-items:start}
+.lab-grid section{min-width:0;background:#141c26;border:1px solid #465568;padding:16px;border-radius:8px}
+.lab button,.lab select,.lab input{margin:3px 0}.lab label{display:block}.lab-tools{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.lab-preview{position:relative;display:grid;place-items:center;background:repeating-conic-gradient(#344050 0% 25%,#27313e 0% 50%) 0 0 / 20px 20px;margin:10px 0;padding:8px}
+.lab-preview.guides::after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,transparent calc(50% - .5px),#8eeaff 50%,transparent calc(50% + .5px)),linear-gradient(transparent calc(50% - .5px),#8eeaff 50%,transparent calc(50% + .5px))}
+#preview-canvas{display:block;width:auto;height:auto;max-width:100%;max-height:65vh}
+#options{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px}#options select{width:100%}
+#library,#layers{max-height:58vh;overflow:auto}.lab-item{display:flex;gap:8px;align-items:center;padding:5px;border-bottom:1px solid #394757;width:100%;text-align:left;overflow-wrap:anywhere}
+.lab-item img{width:38px;height:46px;object-fit:contain;background:#263343}.lab-layer{border-bottom:1px solid #394757;padding:8px 0}.lab-layer strong{overflow-wrap:anywhere}.lab-layer button{padding:4px 7px;margin-right:4px}.lab-layer label{font-size:.85em}.lab-layer input[type=number]{width:74px}
+.lab-layer button[aria-pressed=true]{border-color:#7bd4ee;color:#a6e8f7}.lab-transform{display:flex;flex-wrap:wrap;gap:4px 10px}.lab-layer-title{display:flex;gap:8px;align-items:center;margin-bottom:4px}.lab-layer-title img{width:29px;height:36px;object-fit:contain;background:#344050}.lab-layer-title small{display:block;color:#b2c2d4}
+@media(max-width:900px){.lab-grid{grid-template-columns:1fr 1fr}.lab-grid section:nth-child(2){grid-column:2;grid-row:1 / span 2}}@media(max-width:630px){.lab-grid{display:flex;flex-direction:column}.lab-grid section{width:100%}}

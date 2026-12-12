@@ -156,6 +156,7 @@ export class DrivingControls {
       const row=document.createElement('label'),button=document.createElement('button');
       row.className='setting-row';row.textContent=names[action]||bindingNames[action];
       button.type='button';button.className='secondary-button';button.textContent=device==='key'?keyLabel(value):'Botón '+value;
+      button.dataset.binding=action;
       button.setAttribute('aria-label',row.textContent+' · '+button.textContent);
       button.onclick=()=>{this.pendingBinding={device,action};byId(device+'-bindings-status').textContent=device==='key'?'Pulsa una tecla o Esc para cancelar.':'Pulsa un botón del mando.';};
       row.append(button);return row;
@@ -172,6 +173,7 @@ export class DrivingControls {
     const other=Object.keys(bindings).find(key=>bindings[key]===value);
     if(other)bindings[other]=bindings[action];
     bindings[action]=value;this.cancelBinding();this.renderBindings(device);this.showGuide();this.save();
+    byId(device+'-bindings').querySelector('[data-binding="'+action+'"]')?.focus({preventScroll:true});
   }
 
   captureKey(event){

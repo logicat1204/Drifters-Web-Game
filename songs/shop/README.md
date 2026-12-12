@@ -18,4 +18,4 @@ Las canciones compradas quedan asociadas a la licencia en SQLite y aparecen en l
 
 La identidad depende del título y del autor. Cambiar el precio o el formato conserva las compras; cambiar el título o el autor crea otro artículo. Evita duplicados con igual título y autor: se usa el primero por orden de carpeta y nombre. Si retiras un archivo, los usuarios conservan la compra, pero no podrán reproducirlo hasta que vuelva a estar disponible.
 
-Las canciones gratuitas continúan en `songs/`, fuera de esta subcarpeta. En Render, añade los archivos al despliegue o a un almacenamiento persistente: copiar un archivo a tu proyecto local no lo publica por sí solo.
+Las canciones gratuitas continúan en `songs/`, fuera de esta subcarpeta. Para distribuir música nueva, incluye los archivos en la siguiente versión del portable o publícalos en el despliegue web.
