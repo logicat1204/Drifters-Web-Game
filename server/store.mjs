@@ -7,7 +7,7 @@ import {randomBytes,randomUUID,scrypt as scryptCallback,timingSafeEqual,createHa
 import {promisify} from 'node:util';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {CARS,STARTER_CARS,ALL_CARS,HANDLING_VERSION,ALL_TRACKS as TRACKS} from '../js/sim.mjs';
+import {CARS,STARTER_CARS,ALL_CARS,HANDLING_VERSION,ALL_TRACKS as TRACKS,recordTrack} from '../js/sim.mjs';
 import {defaultAvatar,validateAvatar,migrateAvatar,cosmeticId,avatarLayers,COSMETICS,avatarInventory} from '../js/avatar.mjs';
 import {CAMPAIGN_CHAPTERS,campaignStage,stageAvailable,campaignReward,campaignReplayReward,campaignStages} from '../js/campaign.mjs';
 import {campaignChest,campaignEvent,campaignFocusUnlocks,canViewStory,chestAvailable,eventAvailable} from '../js/campaign-events.mjs';
@@ -65,7 +65,8 @@ export function checkChapterStory(cleared,chapter,phase){
   if(phase==='start'?!stageAvailable(stages[0],cleared):!stages.every(s=>cleared.includes(s.id)))throw Object.assign(Error('Completa los desafíos anteriores para ver esta escena.'),{status:403});
 }
 export function checkRecordFilters({track,source,mode,car}){
-  if(mode&&!['time','battle','arcade','campaign'].includes(mode)||!TRACKS.some(t=>t.id===track)||!['solo','online'].includes(source)||car&&!ALL_CARS.some(c=>c.id===car))throw Error('Filtro de récords inválido.');
+  const validTrack=TRACKS.some(t=>t.id===track||source==='solo'&&(!mode||mode==='time')&&recordTrack(t.id,true)===track);
+  if(mode&&!['time','battle','arcade','campaign'].includes(mode)||!validTrack||!['solo','online'].includes(source)||car&&!ALL_CARS.some(c=>c.id===car))throw Error('Filtro de récords inválido.');
 }
 export function campaignPayout(stage,cleared,run,eventRules=false){
   if(stage.track!==run.track||!(eventRules?eventAvailable:stageAvailable)(stage,cleared.map(s=>s.level_id)))throw Error('Nivel de campaña bloqueado.');
@@ -84,7 +85,7 @@ export function nonCampaignPayout(run,race){
   return base+drivingBonus(base,run.points);
 }
 export function runDocument(id,userId,r,source,finishTime,now){
-  return {id,user_id:userId,track:r.track.id,car:r.car.id,source,mode:r.mode,manual:Number(r.manual),wet:Number(r.wet),night:Number(r.night),
+  return {id,user_id:userId,track:recordTrack(r.track.id,r.track.reverse),car:r.car.id,source,mode:r.mode,manual:Number(r.manual),wet:Number(r.wet),night:Number(r.night),
     handling:HANDLING_VERSION,elapsed:finishTime,points:Math.floor(r.skill.points),drift:Math.floor(r.driftPoints),completed:Number(r.s>=(r.finishDistance||r.track.length)),
     won:Number(source==='online'?r.netPlace===1:r.won),created_at:now,campaign_level:(r.campaignRules?campaignEvent:campaignStage)(r.campaignStage)?.id??null,focus_type:r.focus.type,
     focus_enabled:Number(r.focus.enabled!==false),vehicle_build:JSON.stringify(validateBuild(r.car.build)),build_key:buildKey(r.car.build)};

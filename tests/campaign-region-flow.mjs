@@ -95,11 +95,19 @@ try{
   await openPlayMode(page,'campaign',{world:'initial-d',destination:'akina'});
   await page.locator('#campaign-stages .selected').focus();
   await page.keyboard.press('e');
-  assert.equal(await page.locator('#chapter-tabs [aria-pressed=true]').getAttribute('data-destination'),'myogi');
+  assert.equal(await page.locator('#campaign-title').textContent(),'Akina');
   await page.keyboard.press('q');
-  assert.equal(await page.locator('#chapter-tabs [aria-pressed=true]').getAttribute('data-destination'),'akina');
+  assert.equal(await page.locator('#campaign-title').textContent(),'Akina');
+  await page.locator('#campaign-region-back').click();
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await page.locator('#campaign-map-destinations .selected').getAttribute('data-chapter'),'myogi');
+  await page.keyboard.press('Enter');
+  assert.equal(await page.locator('#campaign-title').textContent(),'Myogi');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('#campaign-map-destinations .selected').getAttribute('data-chapter'),'myogi');
   store.markChapterStory(session.user.id,'map:odawara','start');
   await launch('mf-ghost');
+  await page.evaluate(async()=>{(await import('/js/i18n.js')).chooseLanguage('en');});
   await page.locator('[data-stage=odawara-grid]').click();
   assert.equal(await page.locator('.campaign-grid-driver').count(),2);
   const starting=page.waitForResponse(response=>response.url().endsWith('/api/runs/start'));
@@ -112,13 +120,35 @@ try{
   try{await page.waitForFunction(()=>window.touge?.state.screen==='race',null,{polling:100,timeout:6000});}
   catch(error){throw Error([error.message,await page.locator('#campaign-status').textContent(),await page.locator('#toast').textContent(),...errors,...apiErrors].join('\n'));}
   assert.equal(await page.locator('#position').textContent(),'3 / 3');
-  assert.match(await page.locator('#advantage').textContent(),/VUELTA 1 \/ 2/);
+  assert.match(await page.locator('#advantage').textContent(),/(VUELTA|LAP) 1 \/ 2/);
   assert.equal(await page.locator('#race-intro').isVisible(),true);
+  assert.match(await page.locator('#race-intro-conditions').textContent(),/2 laps/);
+  assert.match(await page.locator('#race-intro-conditions').textContent(),/(Night|Day)/);
+  assert.equal(await page.locator('#race-mode-label').textContent(),'CAMPAIGN / GRID RACE');
   if(process.env.CAMPAIGN_QA_SCREENSHOT)await page.screenshot({path:'data/phase3-start.png'});
   assert.equal(await page.locator('#race-intro-roster>div').count(),3);
   await page.locator('#race-intro').waitFor({state:'hidden'});
   assert.ok(await page.locator('#focus-gauge').isVisible());
   assert.equal(await page.locator('#race [data-action=pause]').count(),0);
+  await page.keyboard.press('Escape');
+  await page.locator('#pause-panel [data-action=quit]').click();
+  store.db.prepare('UPDATE wallets SET balance=? WHERE user_id=?').run(100000,session.user.id);
+  await page.locator('#main-menu-actions [data-action=shop]').click();
+  await page.locator('[data-shop-section=goods]').click();
+  await page.evaluate(()=>{
+    window.chestOscillators=0;
+    const start=OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start=function(...args){
+      if(document.querySelector('#card-chest-dialog').open&&!document.querySelector('#card-chest-opening').hidden)
+        window.chestOscillators++;
+      return start.apply(this,args);
+    };
+  });
+  await page.locator('#shop-buy-chest').click();
+  await page.locator('#card-chest-dialog[open]').waitFor();
+  assert.ok(await page.evaluate(()=>window.chestOscillators>=8));
+  await page.locator('#card-chest-skip').click();
+  await page.locator('#card-chest-results .collection-card').first().waitFor();
   assert.deepEqual(errors,[]);
   console.log('Campaña OK: mapa de nodos, carrusel, móvil, cofres y salida de parrilla.');
 }finally{

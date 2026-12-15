@@ -1,0 +1,267 @@
+/* R-Dream • menu presentation. Keep race instruments on their own palette. */
+:root {
+  --redline:#ff4050;
+  --signal:#ff6b66;
+  --carbon:#090d15;
+  --race-type:Impact,"Arial Narrow",Arial,sans-serif;
+  --stripe:repeating-linear-gradient(112deg,transparent 0 5px,var(--redline) 5px 11px);
+}
+body.menu-browsing :is(button,select,input,textarea,a[href],[tabindex]):focus-visible {
+  outline-color:#fff!important;
+}
+.title-lockup h1,.menu-brand h1 {
+  display:inline-block;
+  position:relative;
+  font:1000 min(12vw,19vh,186px)/1 "Arial Black",Arial,sans-serif;
+  letter-spacing:-.09em;
+  padding:0 .13em .08em 0;
+  transform:skewX(-14deg);
+  text-transform:uppercase;
+  color:#fffaf1;
+  filter:drop-shadow(0 .045em #060812) drop-shadow(0 8px 16px #0006);
+}
+.title-lockup h1::first-letter,.menu-brand h1::first-letter {color:var(--redline)}
+.title-lockup h1::after,.menu-brand h1::after {
+  content:"";position:absolute;inset:auto .05em 0 0;height:.09em;
+  background:linear-gradient(90deg,var(--redline) 0 68%,transparent 85%),var(--stripe) right/25% 100% no-repeat;
+  clip-path:polygon(0 0,100% 0,100% 100%,0 55%);
+}
+.title-enter {font:bold clamp(11px,1vw,17px) var(--mono);color:white;text-shadow:0 2px 8px black}
+.title-enter .prompt-rule {background:var(--redline);height:2px}
+#main-menu {
+  background:linear-gradient(90deg,#050811e8,transparent 52%),linear-gradient(0deg,#060910fa,transparent 39%),linear-gradient(225deg,#070b18a8,transparent 34%);
+}
+.menu-brand h1 {font-size:min(4.85vw,8.6vh);display:block;width:max-content;margin-top:8px}
+.menu-brand-kicker,.menu-location b,.menu-location div>span {font-size:clamp(9px,.78vw,14px);color:#fff;text-shadow:0 2px 5px #000}
+.menu-brand-kicker {letter-spacing:.19em}
+.menu-location .location-dot {background:var(--redline);box-shadow:0 0 12px var(--redline)}
+#main-menu-actions {top:26%;width:clamp(280px,26vw,490px);gap:.55vh}
+#main-menu-actions>button,#main-menu-actions>button:last-child {
+  width:100%;min-height:0;height:6.6vh;flex:none;padding:0 6%;margin:0;
+  font:italic clamp(19px,min(2.35vw,3.9vh),46px)/1 var(--race-type);
+  letter-spacing:.025em;text-transform:uppercase;
+  color:#e9eaf2;gap:5%;text-shadow:0 2px 4px #0009;
+  transition:transform .17s ease-out,color .17s;
+}
+#main-menu-actions>button:nth-child(5){margin-top:1.6vh}
+#main-menu-actions>button .menu-icon {width:.82em;height:.82em;stroke-width:1.9}
+#main-menu-actions>button::before {
+  content:"";position:absolute;inset:0;z-index:-1;transform:skewX(-12deg);
+  background:linear-gradient(90deg,#111725ad,transparent);border-left:3px solid #ffffff30;
+}
+#main-menu-actions>button {isolation:isolate}
+#main-menu-actions.main-menu-actions>button.selected {
+  color:#080c16;text-shadow:none;transform:translateX(3%);
+}
+#main-menu-actions.main-menu-actions>button.selected::before {
+  background:linear-gradient(105deg,#fffdf6 75%,#dfdfe5);
+  border-left:8px solid var(--redline);box-shadow:-5px 0 20px #ff405038;
+}
+#main-menu-actions.main-menu-actions>button.selected::after {
+  content:"";position:absolute;right:1%;width:10%;height:100%;
+  background:var(--stripe);transform:skewX(-12deg);
+}
+#main-menu-actions>button.selected:focus-visible {outline:none!important}
+#main-menu-actions .menu-description {
+  margin:1.5vh 0 0 3%;width:97%;font:clamp(12px,1vw,17px)/1.4 var(--sans);color:#d6dae4;
+}
+#main-menu .menu-pilot {
+  border:0;border-right:5px solid var(--redline);background:#090d18e6;
+  clip-path:polygon(16px 0,100% 0,100% 100%,0 100%,0 16px);
+}
+.menu-account .menu-pilot b {font-weight:900;font-style:italic}
+.menu-account .menu-pilot>span>span {color:var(--signal);font-size:10px}
+.menu-account .menu-wallet {display:flex;align-items:center;gap:12px;border:0;background:#080e1ae0}
+.menu-account .menu-wallet b {margin:0;font-size:12px}
+.menu-account .menu-wallet b i {color:#ffd36f}
+.menu-machine .menu-focus {
+  background:linear-gradient(105deg,#080d1ae0,#151d2af5);
+  border:0;border-right:4px solid var(--focus-color);border-radius:0;
+  align-items:flex-end;text-align:right;
+}
+.menu-machine .menu-focus strong {font-style:italic;color:white}
+.menu-machine h2 {font:italic clamp(32px,3.4vw,62px)/1 var(--race-type);letter-spacing:.02em}
+.menu-machine-label,.menu-machine p,.menu-machine>div>span,.menu-machine>button[data-action] {font-size:11px;color:#fff}
+.menu-machine>button[data-action] {color:var(--signal);font-weight:bold}
+.menu-machine>button[data-action] span {color:inherit}
+.menu-footer,.menu-footer kbd {font-size:11px;color:#fff}
+.menu-footer kbd {background:#e8ecf4;color:#070a12;font-weight:bold;border:0;border-radius:2px}
+#menu-music-player {background:linear-gradient(100deg,#080c17ef,#0c101ad9);border:0;border-bottom:2px solid #ffffff40}
+#menu-music-player button:hover {color:var(--signal)}
+
+/* Mode selection */
+#play-screen {background:linear-gradient(115deg,#070b14ee,#0c101ba8);border-top:2px solid #ffffff36}
+.play-heading .eyebrow {justify-content:center}
+.play-heading h1,.settings-header h1,.progression-heading h1,.setup-heading h1,
+#mode-panel h2,#exit-panel h2,.dialog h2,.auth-card h1,.license-popup h2,.garage-copy h2 {
+  font-family:var(--race-type);font-style:italic;text-transform:uppercase;letter-spacing:.012em;
+}
+.play-heading h1 {margin:12px 0 8px;font-size:clamp(34px,6vh,86px)}
+.play-heading p,.play-hint {font-size:12px;color:#cdd4e1}
+.play-cards {max-width:1240px;margin-top:4vh}
+[data-play-mode=campaign] {--scene:url(../license-backgrounds/306.webp)}
+[data-play-mode=time] {--scene:url(../license-backgrounds/312.webp)}
+[data-play-mode=online] {--scene:url(../license-backgrounds/304.webp)}
+.play-card {
+  isolation:isolate;background:var(--carbon);border:0;
+  clip-path:polygon(22px 0,100% 0,100% calc(100% - 22px),calc(100% - 22px) 100%,0 100%,0 22px);
+}
+.play-card::before {
+  z-index:-1;transition:transform .38s;
+  background:linear-gradient(0deg,#070a12 4%,#080c17e0 24%,transparent 69%,#05060bad),var(--scene) center/cover;
+}
+.play-card:is(:hover,:focus)::before {transform:scale(1.06)}
+.play-card:is(:hover,:focus)::after {content:"";position:absolute;inset:auto 0 0;height:6px;background:var(--redline)}
+
+.play-card>span,.play-card small {color:white;font:bold 11px var(--mono);letter-spacing:.08em}
+.play-card>svg {filter:drop-shadow(0 2px 4px #000);stroke-width:3}
+.play-card h2 {font:italic clamp(25px,3vw,48px)/1 var(--race-type);letter-spacing:.015em;text-transform:uppercase;margin-bottom:12px}
+.play-card small b {color:var(--signal);font-size:22px}
+@media(min-width:761px) and (min-height:650px){
+  .play-card {height:clamp(315px,44vh,550px);min-height:0}
+  .play-card>svg {margin:auto 0 12px;width:70px;height:70px}
+  .play-card small {margin:0}
+}
+
+/* Shared navigation and controls */
+#header .nav-item,.secondary-button,.settings-tabs button,.dealer-eras button,
+.workshop-tabs button,.license-tabs button,.online-tabs button {
+  font-weight:700;letter-spacing:.055em;text-transform:uppercase;
+}
+#header .nav-item:hover,#header .nav-item:hover span,.garage-copy em,.auth-card em,.dialog em {color:var(--signal)}
+#header .nav-item {border-bottom:2px solid transparent}
+#header .nav-item:is(:hover,:focus-visible) {border-bottom-color:var(--redline)}
+body .start-button {
+  background:linear-gradient(107deg,var(--redline) 8px,#fffbf2 9px);
+  color:var(--carbon);font-weight:900;font-style:italic;text-transform:uppercase;
+  border:0;transition:background-color .16s,box-shadow .16s;
+}
+body .start-button:is(:hover,:focus-visible):enabled {
+  background:#ff6265;color:#070a11;box-shadow:0 4px 22px #ff405035;
+}
+body button.start-button:focus-visible {outline-color:#151821!important;outline-offset:-5px!important}
+body .secondary-button {background:#1a2332aa;border-color:#bbc9df44}
+body .secondary-button:is(:hover,:focus-visible) {background:#303848;border-color:#fff}
+body :is(.dialog,.drawer,.license-panel,.auth-card,.license-popup,.race-panel,.workshop-panel) {
+  background:linear-gradient(135deg,#1c2431f7,#090e18fa 70%);
+  border:1px solid #a1b0c338;border-top:3px solid var(--redline);
+  box-shadow:0 24px 68px #0007;
+}
+body .modal-backdrop,.license-popup::backdrop {background:#030610ba;backdrop-filter:blur(5px)}
+#pause-panel .secondary-button {text-align:left}
+#settings-panel {
+  padding-top:max(78px,8vh);
+  background:linear-gradient(110deg,#090d17fa 29%,#10172bd1),linear-gradient(0deg,#090c15,transparent);
+}
+.settings-content {background:#070c16d9;border:0;border-top:2px solid #fff3}
+.settings-content .setting-row {padding-inline:12px;font-weight:600;font-size:14px}
+.settings-content .setting-row:is(:hover,:focus-within) {background:#ffffff0d;box-shadow:inset 4px 0 var(--redline)}
+#settings-panel input {accent-color:var(--signal)}
+.settings-tabs button,.dealer-eras button,.workshop-tabs button {background:#192333c9}
+body :is(.settings-tabs,.dealer-eras,.workshop-tabs,.online-tabs,.license-tabs)>button:is([aria-pressed=true],[aria-selected=true]) {
+  background:#f5f3ef;color:var(--carbon);border-color:transparent;
+  box-shadow:inset 0 -4px var(--redline);
+}
+body :is(.settings-tabs,.dealer-eras,.workshop-tabs,.online-tabs,.license-tabs)>button:is([aria-pressed=true],[aria-selected=true]):focus-visible {
+  outline-color:var(--carbon)!important;outline-offset:-5px!important;
+}
+body :is(.license-tabs,.online-tabs)>button[aria-selected=true]::after {background:var(--redline)}
+#shop-sections button {
+  background:linear-gradient(125deg,#202b3e,#080c16 85%);border:0;border-left:4px solid #ffffff57;
+}
+#shop-sections button:is(:hover,:focus-visible) {border-color:var(--redline);background:linear-gradient(120deg,#50202d,#101725)}
+#shop-sections b {text-transform:uppercase;font-style:italic}
+#shop-sections .menu-icon {color:var(--signal);width:36px;height:36px}
+#garage .car-card.active,#home .track-card.active {
+  background:linear-gradient(110deg,#47202be8,#151b28ed);border-color:var(--signal);
+  box-shadow:inset 4px 0 var(--redline);
+}
+#garage .stat-track i {background:linear-gradient(90deg,var(--redline),#ff977b)}
+@media(prefers-reduced-motion:no-preference){
+  .play-card {animation:grid-in .32s ease-out backwards}
+  .play-card:nth-child(2){animation-delay:.06s}
+  .play-card:nth-child(3){animation-delay:.12s}
+  @keyframes grid-in {from{opacity:0;translate:0 14px}}
+}
+@media(prefers-reduced-motion:reduce){
+  #main-menu-actions>button,.play-card::before,body .start-button {transition:none}
+}
+
+
+/* Compact viewports keep the driver, vehicle and action list separate. */
+@media(max-width:1000px){
+  .menu-brand-kicker {letter-spacing:.09em;font-size:8px}
+  .menu-screen #menu-music-player {width:min(34vw,320px);gap:4px}
+  .menu-screen #menu-music-name {font-size:10px}
+  .menu-machine-label,.menu-machine p,.menu-machine>div>span,.menu-machine>button[data-action] {font-size:9px}
+  .menu-account .menu-wallet b {font-size:10px}
+}
+@media(min-width:601px) and (max-height:680px){
+  .menu-account {top:16%;gap:4px}
+  .menu-account .menu-pilot {min-height:0;padding:4px 8px}
+  .menu-account .menu-driver-portrait {width:42px;height:50px}
+  .menu-machine .menu-focus {min-height:0;gap:3px;padding:6px 8px;margin-bottom:6px}
+  .menu-machine .menu-focus strong {font-size:16px}
+  .menu-machine>div {padding-top:4px}
+  .menu-machine p {margin-top:4px}
+  .menu-machine>button[data-action] {padding-top:6px}
+  .menu-footer {bottom:10px}
+  #main-menu-actions {top:26%;width:clamp(235px,32vw,320px)}
+  #main-menu-actions>button,#main-menu-actions>button:last-child {font-size:min(3.15vw,4.5vh);height:7.1vh}
+}
+@media(min-width:601px) and (max-height:510px){
+  .menu-location,.menu-brand-kicker,.menu-machine-label {display:none}
+  .menu-account {top:5%;width:27vw}
+  .menu-account .menu-pilot small,.menu-account .menu-wallet>span {display:none}
+  .menu-account .menu-wallet {padding:5px;min-width:0}
+  .menu-machine {bottom:46px;width:27vw}
+  .menu-machine>div h2 {font-size:22px}
+  .menu-machine .menu-focus .menu-focus-label {font-size:8px}
+  .menu-footer,.menu-footer kbd {font-size:9px}
+  #desktop-link-open {padding:4px;min-height:24px;margin:0;font-size:9px}
+}
+@media(max-width:600px){
+  .menu-screen #menu-music-player {width:min(340px,95vw)}
+  #main-menu {overflow-y:auto}
+  .menu-brand h1 {font-size:7vw;margin:0}
+  .menu-brand-kicker,.menu-machine-label,.menu-account .menu-wallet>span {display:none}
+  .menu-location b,.menu-location div>span {font-size:8px}
+  .menu-account {inset:106px 5vw auto;width:auto;grid-template-columns:1fr auto;gap:4px;align-items:center}
+  .menu-account .menu-pilot {grid-row:span 2;min-height:0;padding:5px;gap:6px}
+  .menu-account .menu-driver-portrait {width:40px;height:48px}
+  .menu-account .menu-pilot b {font-size:14px}
+  .menu-account .menu-pilot>span>span {font-size:8px}
+  .menu-account .menu-wallet {padding:7px;min-width:0}
+  #desktop-link-open {min-height:24px;font-size:9px;padding:5px;margin:0}
+  #main-menu-actions {top:182px;width:min(64vw,280px);gap:3px}
+  #main-menu-actions>button,#main-menu-actions>button:last-child {font-size:min(4.6vw,22px);height:clamp(34px,calc((100vh - 380px)/7),56px)}
+  #main-menu-actions .menu-description {display:none}
+  .menu-machine {
+    inset:max(465px,calc(100vh - 170px)) 5vw auto;
+    width:auto;padding-left:48%;background:#060b16bf;
+  }
+  .menu-machine .menu-focus {position:absolute;left:0;top:0;width:50%;height:100%;padding:5px;align-items:center;text-align:center}
+  .menu-machine .menu-focus .menu-focus-label {font-size:7px;letter-spacing:.3px}
+  .menu-machine>div h2 {font-size:21px}
+  .menu-machine>div>span,.menu-machine p {font-size:8px}
+  .menu-machine p {margin-top:4px}
+  .menu-machine>button[data-action] {padding-top:8px}
+  .menu-footer {inset:max(570px,calc(100vh - 55px)) 5vw auto;font-size:8px}
+  .menu-footer kbd {font-size:9px}
+  .play-card small,.play-card>span,.play-hint {font-size:9px}
+  .play-card::before {background:linear-gradient(90deg,#06091166,#070a12e0),var(--scene) center/cover}
+}
+
+/* Keep the spec sheet legible over moving garage scenery. */
+#garage .garage-spec {isolation:isolate}
+#garage .garage-spec::before {
+  content:"";position:absolute;inset:-12px;z-index:-1;pointer-events:none;
+  background:linear-gradient(115deg,#090d17db,#111927f5);
+  border-top:3px solid var(--redline);
+  clip-path:polygon(0 0,100% 0,100% calc(100% - 18px),calc(100% - 18px) 100%,0 100%);
+}
+#garage .garage-copy em {color:var(--signal);font-style:italic}
+#garage .garage-upgrade .menu-icon {color:white}
+@media(max-width:600px){
+  #garage .garage-spec::before {inset:-5px}
+}

@@ -49,6 +49,17 @@ Tiempo objetivo|Target time
 Preparar carrera|Race setup
 Canción predeterminada|Default track
 Hora del día|Time of day
+Volver a regiones|Back to regions
+Reanudando carrera|Resuming race
+CAMPAÑA / TIME TRIAL|CAMPAIGN / TIME TRIAL
+CAMPAÑA / CARRERA MÚLTIPLE|CAMPAIGN / GRID RACE
+Elige tu ruta|Choose your route
+Sentido|Direction
+Bajada|Downhill
+Subida|Uphill
+Inverso|Reverse
+Ruta completada. Busca tu mejor trazada.|Route complete. Find your best line.
+Completa tu primera carrera para guardar tu marca personal.|Finish your first race to save a personal best.
 Tu auto|Your car
 Las cinco horquillas de Takumi|Takumi’s five hairpins
 El territorio de los RedSuns|RedSuns territory
@@ -873,6 +884,7 @@ export const englishPatterns=[
   [/^Asignar marcha (.+)$/u,'Bind gear $1'],
   [/^Tamaño · (.+)$/u,'Size · $1'],
   [/^CAMPAÑA \/ NIVEL (.+)$/u,'CAMPAIGN / LEVEL $1'],
+  [/^(\d+) vueltas$/u,'$1 laps'],
   [/^TEMPORADA LLUVIOSA \/ (.+)$/u,'RAINY SEASON / $1'],
   [/^META (.+)$/u,'FINISH $1'],
   [/^VUELTA (.+)$/u,'LAP $1'],

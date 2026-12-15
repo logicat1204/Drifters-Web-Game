@@ -3,7 +3,7 @@ import {vehiclePose,resolveVehicleContact} from './traffic.mjs';
 import {activateFocus} from './focus.mjs';
 
 export const IDLE_INPUT={steer:0,throttle:false,brake:true,handbrake:false};
-export const compactOnlineState=r=>Object.fromEntries(['s','lateral','speed','yaw','yawRate','travelYaw','lateralV','steer','gripUsage','understeer','cornerSpeed','handbrakeDown','handbrakeTime','driftAssist','slipAngle','gear','rpm','elapsed','countdown','headlights','braking','drift','driftPoints','combo','bestCombo','collision','checkpoints','timeLeft','finished','won','blindPasses','blindAward','skill','focus','draft','contactCooldown','resetId','resetHold','resetCooldown','wallTouch','wallContact','wallCooldown','wallSlow'].map(k=>[k,r[k]]));
+export const compactOnlineState=r=>Object.fromEntries(['s','lateral','speed','yaw','yawRate','travelYaw','lateralV','steer','gripUsage','understeer','cornerSpeed','handbrakeDown','handbrakeTime','driftAssist','slipAngle','gear','rpm','elapsed','countdown','headlights','braking','drift','driftPoints','combo','bestCombo','collision','checkpoints','timeLeft','finished','won','blindPasses','blindAward','skill','focus','draft','contactCooldown','resetId','resetHold','resetCooldown','wallTouch','wallContact','wallCooldown'].map(k=>[k,r[k]]));
 
 export function placeOnlineCar(room,other,i,now,focus){
   const r=other.race=createRace(CARS.find(car=>car.id===other.car),room.track,{mode:'time',manual:!!other.manual,build:other.build,night:room.config.night,wet:room.config.wet,fog:room.config.fog,...focus});

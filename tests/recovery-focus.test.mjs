@@ -16,9 +16,20 @@ test('head-on impacts on either barrier lose speed but never pin any of the cars
     run(r,{steer:side,throttle:true},.45);assert.ok(Math.abs(r.lateral)<4.4,'steering toward the road must release the barrier');
   }
 });
+test('leaving the wall restores acceleration on the very next physics step',()=>{
+  const race=ready();
+  Object.assign(race,{lateral:4.9,speed:48,yaw:.3,travelYaw:.3});
+  const input={throttle:true,steer:0},step=1/120;
+  updateRace(race,input,step);
+  assert.ok(race.speed<41&&race.collision===1);
+  Object.assign(race,{lateral:0,yaw:0,travelYaw:0,yawRate:0});
+  const speed=race.speed;
+  updateRace(race,input,step);
+  assert.ok(race.speed>speed,'the impact must not cap speed on the open road');
+});
 test('reposition preserves progress and the race clock, resets all motion and breaks the combo',()=>{
-  const r=ready();Object.assign(r,{s:850,speed:42,lateral:4.65,yaw:1,travelYaw:.8,yawRate:1,lateralV:30,drift:1,combo:700,gear:4,rpm:7000,elapsed:25,timeLeft:120,checkpoints:1,wallSlow:2});r.skill.chain=5;r.focus.charge=55;
-  assert.equal(repositionRace(r),true);for(const key of ['speed','lateral','yaw','travelYaw','yawRate','lateralV','steer','drift','combo','wallSlow'])assert.equal(r[key],0,key);
+  const r=ready();Object.assign(r,{s:850,speed:42,lateral:4.65,yaw:1,travelYaw:.8,yawRate:1,lateralV:30,drift:1,combo:700,gear:4,rpm:7000,elapsed:25,timeLeft:120,checkpoints:1});r.skill.chain=5;r.focus.charge=55;
+  assert.equal(repositionRace(r),true);for(const key of ['speed','lateral','yaw','travelYaw','yawRate','lateralV','steer','drift','combo'])assert.equal(r[key],0,key);
   assert.equal(r.s,850);assert.equal(r.elapsed,25);assert.equal(r.timeLeft,120);assert.equal(r.checkpoints,1);assert.equal(r.skill.chain,0);assert.equal(r.gear,1);assert.equal(r.focus.charge,55);
   run(r,{throttle:true,steer:1},.4);assert.equal(r.speed,0);assert.equal(r.s,850);assert.ok(r.elapsed>25);assert.equal(repositionRace(r),false);run(r,{throttle:true},.6);assert.ok(r.speed>0);
 });

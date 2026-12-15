@@ -174,7 +174,7 @@ export function createEnvironment(track,g,roadIndex,sceneryBounds,{layer=()=>{},
    }
   }
   if(i%4===0&&(zone==='coast'||i%12===4)){const p=point(a,-uphill*9.85);if(stamp('streetlight',p,a.heading+(uphill>0?0:Math.PI),1,'streetlight'))lights.push({x:a.x,y:a.y,z:a.z,power:.65,s:a.s});}
-  if(i%28===0){const p=point(a,-uphill*8.8);if(place('road-sign',p,.8,true)){g.box(p[0],p[1]+1.25,p[2],.08,2.5,.08,'#8f9998');const h=a.heading,c=Math.cos(h)*.6,s=Math.sin(h)*.6,tile=T[Math.abs(a.curve)>.005?'sign_curve_warning':city?'sign_speed_40':'sign_speed_60'];g.surface([p[0]-c,p[1]+1.7,p[2]+s],[p[0]+c,p[1]+1.7,p[2]-s],[p[0]+c,p[1]+2.9,p[2]-s],[p[0]-c,p[1]+2.9,p[2]+s],tile);}}
+  if(i%28===0){const p=point(a,-uphill*8.8);if(place('road-sign',p,.8,true)){g.box(p[0],p[1]+1.25,p[2],.08,2.5,.08,'#8f9998');const h=a.heading+(track.reverseScenery?Math.PI:0),c=Math.cos(h)*.6,s=Math.sin(h)*.6,tile=T[Math.abs(a.curve)>.005?'sign_curve_warning':city?'sign_speed_40':'sign_speed_60'];g.surface([p[0]-c,p[1]+1.7,p[2]+s],[p[0]+c,p[1]+1.7,p[2]-s],[p[0]+c,p[1]+2.9,p[2]-s],[p[0]-c,p[1]+2.9,p[2]+s],tile);}}
 
   if(i===12&&city)stamp('traffic_light',point(a,10),a.heading,1,'traffic-light');
   if((i===26||i===Math.round(track.length*.6/8))&&Math.abs(a.curve)<.006)restStop(a,-uphill,i===26&&!city&&!village);

@@ -33,6 +33,15 @@ try{
   await page.keyboard.press('Enter');
   await page.waitForFunction(()=>window.touge.state.screen==='menu');
   await openPlayMode(page,'offline');
+  await page.locator('#time-direction').selectOption('reverse');
+  assert.equal(await page.locator('#time-direction option:checked').textContent(),'Inverso');
+  if(process.env.UPHILL_QA){
+    await page.locator('.track-card').first().click();
+    assert.equal(await page.locator('#brief-rows strong').first().textContent(),'Subida');
+    await page.keyboard.press('Escape');
+  }
+  await mkdir('data',{recursive:true});
+  await page.screenshot({path:'data/route-setup.png'});
   await page.locator('#start').click();await page.waitForFunction(()=>window.touge.state.screen==='race');
   accounts.runs.now=()=>Date.now()+1000000;
   let releaseSave,signalSave;
@@ -53,8 +62,13 @@ try{
   await page.locator('#retry-record').click();
   await page.waitForFunction(()=>document.getElementById('record-save-status').textContent.includes('guardad'));
   const original=await page.evaluate(()=>window.touge.state.race),count=store.stats(registered.user.id).races;
+  const selected=process.env.UPHILL_QA?'akina':'usui';
+  const ranking=async track=>(await (await context.request.get(base+'/api/rankings?night=0&wet=1&track='+encodeURIComponent(track))).json()).personal;
+  assert.ok(await ranking(selected+':reverse'));
+  assert.equal(await ranking(selected),null);
   await page.locator('#results-panel [data-action=replay]').click();
   await page.locator('#replay-controls').waitFor({state:'visible'});
+  assert.match(await page.locator('#replay-course').textContent(),process.env.UPHILL_QA?/Subida/:/Inverso/);
   await page.locator('#replay-pause').click();
   await page.locator('#replay-seek').evaluate(input=>{input.value='70';input.dispatchEvent(new Event('input',{bubbles:true}));});
   await page.waitForTimeout(300);
@@ -67,6 +81,9 @@ try{
   await mkdir('data',{recursive:true});
   await page.screenshot({path:'data/replay-tv.png'});
   await page.locator('#replay-camera').click();await page.screenshot({path:'data/replay-follow.png'});
+  await page.locator('#replay-seek').evaluate(input=>{input.value=Number(input.max)-.68;input.dispatchEvent(new Event('input',{bubbles:true}));});
+  await page.waitForTimeout(350);
+  await page.screenshot({path:process.env.UPHILL_QA?'data/uphill-finish.png':'data/reverse-finish.png'});
   await page.locator('#replay-camera').click();
   await page.setViewportSize({width:390,height:844});
   await page.screenshot({path:'data/replay-mobile.png'});

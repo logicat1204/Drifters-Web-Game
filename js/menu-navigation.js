@@ -3,7 +3,7 @@ const directions={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,
 const entry={
   menu:'#main-menu-actions .selected',play:'[data-play-mode]',home:'.track-card.active',
   garage:'#car-picker .active',workshop:'[data-workshop-tab][aria-selected=true]',
-  shop:'#shop-sections button,#dealer-items .selected,#shop-buy-chest',
+  shop:'#shop-sections button,#dealer-items [aria-pressed=true],#shop-buy-chest',
   campaign:'#campaign-world-list button,#campaign-map-destinations .selected,#campaign-stages .selected',
   collection:'[data-collection-tab][aria-pressed=true]',settings:'[data-settings-tab][aria-pressed=true]',
   replay:'#replay-pause'
@@ -98,6 +98,10 @@ export function installNavigation(){
       if(!active&&target===document.body){
         event.preventDefault();
         focus(preferred(root));
+      }else if(active&&target.matches('select')&&typeof target.showPicker==='function'){
+        if(!event.repeat){
+          try{target.showPicker();event.preventDefault();}catch{}
+        }else event.preventDefault();
       }else if(target.matches('input[type=checkbox],input[type=radio]')){
         event.preventDefault();
         if(!event.repeat)target.click();
@@ -105,8 +109,8 @@ export function installNavigation(){
       return;
     }
     if(key!=='Tab'&&active){
-      // Keep native text editing, dropdown navigation, and slider precision.
-      if(target.matches('select,textarea,input:not([type=range],[type=checkbox],[type=radio],[type=file],[type=color])')||
+      // A closed select is a menu stop. Once open, the browser owns its list.
+      if(target.matches('textarea,input:not([type=range],[type=checkbox],[type=radio],[type=file],[type=color])')||
         target.matches('input[type=range]')&&!direction?.[1])return;
       if(screen==='replay'&&direction?.[0])return;
       if(target.closest('#main-menu-actions')&&!direction?.[0])return;

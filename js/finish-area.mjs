@@ -15,9 +15,9 @@ export function planFinishArea(track){
  if(track.closed)return null;
  const index=track.renderSegments??Math.min(track.points.length-1,Math.ceil(track.length/track.step));
  const origin=track.points[index],c=Math.cos(origin.heading),s=Math.sin(origin.heading);
- const [kind,side,offset]=destinations[track.id]??['station',1,0];
+ const [kind,side,offset]=track.reverse?[['lookout',1,0],['tea',-1,6],['station',1,-3]][track.seed%3]:destinations[track.id]??['station',1,0];
  // Two finishes sit inside a hairpin. Leave room for the upper road.
- const [left,right,depth]=track.id==='enna'?[8,24,23]:track.id==='momiji'?[32,14,45]:[38,38,74];
+ const [left,right,depth]=!track.reverse&&track.id==='enna'?[8,24,23]:!track.reverse&&track.id==='momiji'?[32,14,45]:[38,38,74];
  const point=(x,y,z)=>[origin.x+x*c+z*s,origin.y+y,origin.z-x*s+z*c];
  function contains(x,z,r=0){
   const dx=x-origin.x,dz=z-origin.z,u=dx*c-dz*s,v=dx*s+dz*c;

@@ -185,7 +185,11 @@ export class DrivingAudio {
     effects=drivetrainMix(race,gas,interior,shift<1);
    }
    const layers=engineSampleMix(bank,actualRpm,gas);
-   const driveLevel=shift*(1-(effects?.cutAmount||0)*.35);
+   // Give the loaded engine and downhill overrun a little more presence.
+   // Pitch still comes directly from the gearbox, including in replays.
+   const grade=clamp((race?.grade||0)/.12,-1,1);
+   const effort=Math.max(0,grade*(2*gas-1))*clamp(((race?.speed||0)-3)/9,0,1);
+   const driveLevel=shift*(1-(effects?.cutAmount||0)*.35)*(1+.14*effort);
    voice.loops.forEach(({source,gain,effect},i)=>{
     const layer=effect?effects[effect]:layers[i];
     gain.gain.setTargetAtTime(layer.gain*(effect?1:driveLevel),t,(effect||shift<1) ? .016 : .038);

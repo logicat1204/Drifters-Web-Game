@@ -23,6 +23,7 @@ export class Runs {
     for(const [id,run] of this.pending)if(run.userId===userId&&!run.busy)this.pending.delete(id);
     const eventRules=data.campaignRules===true,lookup=eventRules?campaignEvent:campaignStage,available=eventRules?eventAvailable:stageAvailable;
     const stage=data.mode==='campaign'?lookup(data.campaignStage):null;
+    if(data.reverse===true&&data.mode!=='time')throw Error('El sentido inverso solo está disponible en Time Attack.');
     if(data.mode==='campaign'&&!available(stage,user.campaign.map(s=>s.id)))throw Error('Nivel de campaña bloqueado.');
     const car=CARS.find(c=>c.id===data.car),track=TRACKS.find(t=>t.id===(stage?.track||data.track));
     if(!car||!user.cars.includes(car.id)||!track||!['time','battle','arcade','campaign'].includes(data.mode))throw Error('Configuración de carrera inválida o coche no comprado.');
@@ -38,6 +39,7 @@ export class Runs {
     };
     const register=raceEvent=>{
       const options={build:user.garage[car.id]?.build||stockBuild(),mode:data.mode,manual:data.manual===true,wet:stage?conditions.wet:data.wet===true,night:stage?conditions.night:data.night!==false,focusType:user.focusType,focusEnabled:user.focusUnlocked.includes(user.focusType),
+        ...(data.mode==='time'?{reverse:data.reverse===true,gradePhysics:true}:{}),
         ...(stage?{campaignStage:stage.id,rematch,fog:!!chapter.fog,eventKind:stage.kind,campaignRules:eventRules,...raceEvent}:{})},id=randomUUID();
       this.pending.set(id,{userId,car,track,options,created:this.now(),busy:false});return {id,track:track.id,options};
     };
@@ -61,7 +63,7 @@ export class Runs {
     const started=performance.now();let phase='verification';
     attempt.busy=true;this.busy++;try{
       if(logGrid)console.info('[race-save] verifying grid',{event:attempt.options.campaignStage,ticks});
-      const track=isGrid?calibrationTrack(attempt.track):makeTrack(attempt.track);
+      const track=isGrid?calibrationTrack(attempt.track):makeTrack(attempt.track,attempt.options.reverse);
       const r=createRace(attempt.car,track,attempt.options);let steps=0,sliceStart=performance.now(),loggedFocus=false;
       for(const [n,steer,flags,gear,actions] of frames){
         if(r.finished)throw invalidReplay('Hay controles posteriores a la meta.');
@@ -85,7 +87,7 @@ export class Runs {
           if(++steps%256===0&&performance.now()-sliceStart>=12){await setImmediate();sliceStart=performance.now();}
         }
       }
-      if(!r.finished)throw invalidReplay('El descenso no terminó durante la verificación.');
+      if(!r.finished)throw invalidReplay('La carrera no terminó durante la verificación.');
       if(this.now()-attempt.created+2000<r.elapsed*1000)throw Error('El tiempo de carrera no corresponde al reloj del servidor.');
       phase='database';
       if(logGrid)console.info('[race-save] writing grid',{event:attempt.options.campaignStage,simulationMs:Math.round(performance.now()-started)});

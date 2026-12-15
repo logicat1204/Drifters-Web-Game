@@ -87,20 +87,21 @@ export function createTrackside(track,g,{profile,stamp,emit,point,place,inc,ligh
     }
    }
   }
-  if(i%26===7)stamp('street_sign_blue',point(a,-side*9),a.heading+pi,1);
+  if(i%26===7)stamp('street_sign_blue',point(a,-side*9),a.heading+(track.reverseScenery?0:pi),1);
  }
  function verge(a,i,zone){
   const water=zone==='coast'||zone==='lakeside',town=zone==='urban'||zone==='village'||zone==='lakeside';
   if(a.s>track.length)return;
   const festivalArea=a.s<88||a.s>track.length-72;
-  if(festivalArea)festival(a,i,a.s>track.length/2);
+  if(festivalArea)festival(a,i,track.reverseScenery?a.s<track.length/2:a.s>track.length/2);
   if(i%(town?4:7)===1)powerLine(a,-hill,town);
   if(town&&!festivalArea&&(zone!=='lakeside'||i%2===1||i%8===2))street(a,i,zone==='urban');
   if(!town&&!festivalArea){
    if(i%61===14)stamp('power_pylon',point(a,hill*38),a.heading,1.6,'pylon');
    if(i%42===11)stamp('roadside_shrine',point(a,-hill*10),a.heading+hill*pi/2,1.3);
-   if(i%27===17)stamp(i%2?'sign_slippery':'sign_falling_rocks',point(a,-hill*8.2),a.heading+pi,1.15,'warning');
-   if(i%9===5&&Math.abs(a.curve)>.006)stamp('curve_mirror',point(a,-Math.sign(a.curve)*8.2),a.heading+pi,1);
+   const facing=a.heading+(track.reverseScenery?0:pi);
+   if(i%27===17)stamp(i%2?'sign_slippery':'sign_falling_rocks',point(a,-hill*8.2),facing,1.15,'warning');
+   if(i%9===5&&Math.abs(a.curve)>.006)stamp('curve_mirror',point(a,-Math.sign(a.curve)*8.2),facing,1);
    if(i%22===7)stamp('boulder_c',point(a,hill*15),a.heading,1.45,'outcrop');
    if(zone==='orchard'||water){
     if(i%13===5)stamp('storage_shed',point(a,hill*19),a.heading-hill*pi/2,1.2);

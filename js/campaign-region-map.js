@@ -1,3 +1,4 @@
+import {navigateTimeline} from './campaign-map.js';
 const ns='http://www.w3.org/2000/svg';
 function svgElement(name,attributes={}){
   const element=document.createElementNS(ns,name);
@@ -59,8 +60,10 @@ export function campaignRegionCoordinates(chapter,events,chest){
   // A chapter can gain events without updating its hand-authored layout.
   const layout=(alternative?.length===events.length?alternative:null)||layouts[events.length]||
     events.map((_,i)=>[12+76*i/Math.max(1,events.length-1),i%2===0?40:67]);
-  const coordinates=new Map(events.map((event,index)=>[event.id,layout[index]]));
-  if(chest)coordinates.set(chest.id,chestLocations[chapter.id]||[50,85]);
+  const count=events.length+Number(Boolean(chest));
+  const x=index=>count<=1?50:12+76*index/(count-1);
+  const coordinates=new Map(events.map((event,index)=>[event.id,[x(index),layout[index][1]]]));
+  if(chest)coordinates.set(chest.id,[x(count-1),chestLocations[chapter.id]?.[1]??85]);
   return coordinates;
 }
 
@@ -88,16 +91,5 @@ export function renderRegionPaths(map,chapter,events,chest){
     const [x,y]=coordinates.get(button.dataset.stage);
     button.style.setProperty('--node-x',x+'%');button.style.setProperty('--node-y',y+'%');
   }
-  map.onkeydown=event=>{
-    const direction={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[event.key];
-    const current=event.target.closest('[data-stage]');
-    if(!direction||!current)return;
-    event.preventDefault();
-    const [x,y]=coordinates.get(current.dataset.stage);
-    const candidates=buttons.filter(button=>button!==current).map(button=>{
-      const [nx,ny]=coordinates.get(button.dataset.stage),dx=nx-x,dy=(ny-y)*.75;
-      return {button,along:dx*direction[0]+dy*direction[1],score:Math.hypot(dx,dy)+Math.abs(dx*direction[1]-dy*direction[0])*1.5};
-    });
-    candidates.filter(c=>c.along>0).sort((a,b)=>a.score-b.score)[0]?.button.focus({preventScroll:true});
-  };
+  map.onkeydown=event=>navigateTimeline(event,buttons);
 }

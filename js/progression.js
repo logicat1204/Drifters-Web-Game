@@ -26,9 +26,10 @@ export class ProgressionClient {
     $('shop-back')?.addEventListener('click',()=>this.backShop());
     $('dealer-prev')?.addEventListener('click',()=>this.stepDealer(-1));
     $('dealer-next')?.addEventListener('click',()=>this.stepDealer(1));
+    $('campaign-region-back').onclick=()=>this.backCampaign();
     $('campaign-ngplus-dialog')?.addEventListener('close',event=>{if(event.currentTarget.returnValue==='start')this.setCampaignCycle('ngplus');});
     $('campaign').addEventListener('keydown',event=>{
-      if(this.comicOpen||event.defaultPrevented||event.altKey||event.ctrlKey||event.metaKey||event.isComposing||
+      if(this.view==='region'||this.comicOpen||event.defaultPrevented||event.altKey||event.ctrlKey||event.metaKey||event.isComposing||
          event.target.matches('select,textarea,input')||!['q','e'].includes(event.key.toLowerCase()))return;
       event.preventDefault();
       if(event.repeat)return;
@@ -41,7 +42,7 @@ export class ProgressionClient {
           this.cycleTabs('campaign-map-regions',delta);
           $('campaign-map-destinations').querySelector('.selected')?.focus({preventScroll:true});
         }else this.cycleTabs('campaign-map-destinations',delta,false);
-      }else if(this.view==='region')this.cycleTabs('chapter-tabs',delta);
+      }
     });
     $('comic-cancel').onclick=()=>this.closeComic();$('comic-next').onclick=()=>this.nextComic();
     $('comic-prev').onclick=()=>{if(this.page>0){this.page--;this.renderComic();}};
@@ -62,7 +63,7 @@ export class ProgressionClient {
     if(!buttons.length)return;
     let current=buttons.indexOf(document.activeElement);
     if(current<0)current=Math.max(0,buttons.findIndex(button=>button.getAttribute('aria-pressed')==='true'));
-    const tab=buttons[(current+delta+buttons.length)%buttons.length];
+    const tab=buttons[Math.min(buttons.length-1,Math.max(0,current+delta))];
     if(activate){if(tab.getAttribute('aria-pressed')!=='true')tab.click();}
     else tab.focus();
   }
@@ -225,17 +226,6 @@ export class ProgressionClient {
     const cleared=this.cleared(),chapter=this.catalog.chapters.find(c=>c.id===this.chapter);
     const events=this.catalog.stages.filter(s=>s.chapter===chapter.id);
     const complete=events.every(s=>eventCleared(s,cleared));
-    const tabs=$('chapter-tabs');
-    tabs.replaceChildren(...this.worldChapters().map(c=>{
-      const tab=node('button','',c.name);
-      tab.type='button';tab.dataset.destination=c.id;
-      tab.disabled=!this.chapterEligible(c,'start');
-      tab.setAttribute('aria-pressed',String(c.id===chapter.id));
-      tab.onclick=()=>{if(c.id!==this.chapter)this.travel(c);else $('campaign-stages').querySelector('.selected')?.focus();};
-      return tab;
-    }));
-    const activeTab=tabs.querySelector('[aria-pressed=true]');
-    if(activeTab)tabs.scrollLeft=activeTab.offsetLeft-(tabs.clientWidth-activeTab.offsetWidth)/2;
     $('campaign-counter').textContent=events.filter(s=>eventCleared(s,cleared)).length+' / '+events.length+' EVENTOS';
     $('campaign-coins').textContent='◈ '+this.user.coins.toLocaleString();
     $('campaign-title').textContent=chapter.name;
@@ -440,6 +430,10 @@ export class ProgressionClient {
     catch(error){$('shop-status').textContent=error.message;}
   }
   selectShopSection(section){
+    if(section==='dealer'&&this.shopSection!=='dealer'){
+      this.dealerItem=null;
+      this.focusDealerOnRender=true;
+    }else if(section!=='dealer')this.focusDealerOnRender=false;
     this.shopSection=section;
     if(section==='goods'&&this.category==='car')this.category='music';
     $('shop').dataset.section=section||'entry';
@@ -478,7 +472,10 @@ export class ProgressionClient {
       return button;
     }));
     const selected=grid.querySelector('[aria-pressed=true]');
-    if(focused)selected.focus({preventScroll:true});
+    if(focused||this.focusDealerOnRender){
+      this.focusDealerOnRender=false;
+      selected.focus({preventScroll:true});
+    }
     if(selected.getClientRects().length)grid.scrollLeft=selected.offsetLeft-(grid.clientWidth-selected.offsetWidth)/2;
     const style=car.profile==='agile'?'Skiller':car.profile==='power'?'Grip':'Balance';
     $('dealer-name').replaceChildren(node('small','eyebrow',car.brand+' / '+car.year),node('h2','',car.code),node('p','',car.name),node('p','dealer-description',style+' · '+t(car.label)));

@@ -47,7 +47,7 @@ export function toggleHeadlights(r){r.headlights=!r.headlights;return r.headligh
 export function repositionRace(r){
   if(r.finished||r.countdown>0||r.resetCooldown>0)return false;
   cancelFocus(r);clearDraft(r);r.contactCooldown=0;
-  Object.assign(r,{lateral:0,speed:0,yaw:0,yawRate:0,travelYaw:0,lateralV:0,steer:0,gripUsage:0,understeer:0,driftAssist:0,slipAngle:0,drift:0,combo:0,gear:1,rpm:1000,handbrakeDown:false,handbrakeTime:0,braking:true,collision:0,wallCooldown:0,wallContact:0,wallTouch:0,wallSlow:0,blindArmed:false,blindTime:0,resetHold:.45,resetCooldown:2,resetId:(r.resetId||0)+1});
+  Object.assign(r,{lateral:0,speed:0,yaw:0,yawRate:0,travelYaw:0,lateralV:0,steer:0,gripUsage:0,understeer:0,driftAssist:0,slipAngle:0,drift:0,combo:0,gear:1,rpm:1000,handbrakeDown:false,handbrakeTime:0,braking:true,collision:0,wallCooldown:0,wallContact:0,wallTouch:0,blindArmed:false,blindTime:0,resetHold:.45,resetCooldown:2,resetId:(r.resetId||0)+1});
   Object.assign(r.skill,{chain:0,intensity:0,level:0,corner:false,clean:false,quiet:0,cornerPoints:0,peak:0,award:null,flash:0});
   return true;
 }
@@ -67,7 +67,18 @@ export const CARS = [
 ].map(car=>({...car,stats:[Math.round(car.accel/17*100),Math.round(car.grip/1.20*100),Math.round(car.max/75*100)]}));
 export const ALL_CARS=[...CARS,...EXTRA_CARS];
 export const STARTER_CARS=CARS.slice(0,3);
-export function makeTrack(config) {
+export function routeDirection(id,reverse=false){
+  return AUTHORED_COURSES[id]?.closed ? (reverse?'Inverso':'Normal') : (reverse?'Subida':'Bajada');
+}
+// Original record keys stay valid in local saves. Only the alternate route
+// needs a new key, shared by the verifier, rankings and pilot licenses.
+export const recordTrack=(id,reverse=false)=>reverse?id+':reverse':id;
+export function recordRouteName(key,translate){
+  const route=ALL_TRACKS.find(t=>key===t.id||key===recordTrack(t.id,true));
+  return route?route.name+' · '+translate(routeDirection(route.id,key!==route.id)):key;
+}
+export function makeTrack(config,reverse=false) {
+  if(reverse)return reverseTrack(makeTrack(config));
   const authored=config.referencePath||(!config.layout&&AUTHORED_COURSES[config.id]);
   if(authored)return buildAuthoredTrack(config,authored);
   const step = 8, points = [];
@@ -88,7 +99,34 @@ export function makeTrack(config) {
   const result={ ...config, step, points, width: 10.6 };
   return result;
 }
+// Progress always increases. Keep the original road for static scenery, and
+// reverse the driving frame (including signed curvature and lateral offset).
+export function reverseTrack(forward){
+  if(forward.forward)return forward.forward;
+  const {length,closed}=forward,renderSegments=forward.renderSegments??Math.ceil(length/forward.step);
+  const step=length/renderSegments,points=[];
+  for(let i=0;i<=renderSegments+80;i++){
+    const s=i*step;
+    if(!closed&&i>renderSegments){
+      const p=points[renderSegments],extra=s-length;
+      points.push({...p,s,x:p.x+extra*Math.sin(p.heading),z:p.z+extra*Math.cos(p.heading),curve:0});
+    }else{
+      const p=sample(forward,length-s);
+      points.push({...p,s,heading:p.heading+Math.PI,curve:-p.curve});
+    }
+  }
+  const sectionLengths=forward.sectionLengths?.slice().reverse();
+  let end=0;
+  return {...forward,forward,reverse:true,points,renderSegments,step,elevation:-forward.elevation,
+    sectionLengths,sectionEnds:sectionLengths?.map(n=>end+=n)};
+}
 export function sample(track, s) {
+  // Legacy layouts such as Atami end between two samples. Mirror their
+  // original interpolation exactly, even at the fractional last segment.
+  if(track.forward&&!track.forward.renderSegments&&s<=track.length){
+    const p=sample(track.forward,track.length-Math.max(0,s));
+    return {...p,heading:p.heading+Math.PI,curve:-p.curve};
+  }
   const lap=track.closed?Math.floor(s/track.length):0;
   s-=lap*track.length;
   const f = clamp(s / track.step, 0, track.points.length - 1.001), i = Math.floor(f), t = f - i;
@@ -104,11 +142,16 @@ export function worldAt(track, s, lateral = 0) {
 export function campaignRivalStart(gridIndex){
   return gridIndex===undefined?{s:24,lateral:1.25}:{s:gridIndex<2?22:12,lateral:gridIndex%2===0?1.7:-1.7};
 }
+export function roadGrade(track,s){
+  const a=track.closed?s-8:Math.max(0,s-8),b=track.closed?s+8:Math.min(track.length,s+8);
+  return clamp((sample(track,b).y-sample(track,a).y)/Math.max(1,b-a),-.18,.18);
+}
 export function createRace(car, track, opts = {}) {
   if(opts.build)car=applyBuild(car,opts.build);
   const mode=opts.mode||'battle',rival=opts.rival||RIVALS[track.rival];
   const laps=track.closed?(opts.laps||1):1,finishDistance=track.length*laps;
-  const race={ car, track, rival,draft:createDraft(),contactCooldown:0,boss:createBossState(rival),aiDriver:opts.aiDriver?createAIDriver(opts.aiDriver):null, campaignStage:opts.campaignStage||null, eventKind:opts.eventKind||null,campaignRules:!!opts.campaignRules,laps,finishDistance,targetTime:opts.targetTime||null,rematch:opts.rematch===true,fog:!!opts.fog,s: 12, lateral: -1.7, speed: 0, yaw: 0, yawRate:0, travelYaw:0, lateralV: 0, steer: 0, gripUsage:0, understeer:0, cornerSpeed:car.max, handbrakeDown:false,handbrakeTime:0, driftAssist:0, slipAngle:0, gear: 1, rpm: 1000, elapsed: 0, countdown: 3, rivalS: 24, rivalSpeed: 0, rivalLateral:1.5,rivalYaw:0,rivalFinished:false, opponent:null,rivalBraking:false,rivalSteer:0,headlights:true,night:opts.night!==false,blindTime:0,blindPasses:0,blindAward:0,blindArmed:false,braking:false,skill:createSkillState(),focus:createFocus(opts.focusType,opts.focusEnabled!==false),resetId:0,resetHold:0,resetCooldown:0,wallContact:0,wallTouch:0,wallSlow:0, drift: 0, driftPoints: 0, combo: 0, bestCombo: 0, wallCooldown: 0, collision: 0, checkpoints: 0, timeLeft: Math.ceil(finishDistance/22)+35, finished: false, won: false, manual: !!opts.manual, wet: !!opts.wet, mode, rivalLevel:rivalLevel(rival) };
+  const race={ car, track, rival,draft:createDraft(),contactCooldown:0,boss:createBossState(rival),aiDriver:opts.aiDriver?createAIDriver(opts.aiDriver):null, campaignStage:opts.campaignStage||null, eventKind:opts.eventKind||null,campaignRules:!!opts.campaignRules,laps,finishDistance,targetTime:opts.targetTime||null,rematch:opts.rematch===true,fog:!!opts.fog,s: 12, lateral: -1.7, speed: 0, yaw: 0, yawRate:0, travelYaw:0, lateralV: 0, steer: 0, gripUsage:0, understeer:0, cornerSpeed:car.max, handbrakeDown:false,handbrakeTime:0, driftAssist:0, slipAngle:0, gear: 1, rpm: 1000, elapsed: 0, countdown: 3, rivalS: 24, rivalSpeed: 0, rivalLateral:1.5,rivalYaw:0,rivalFinished:false, opponent:null,rivalBraking:false,rivalSteer:0,headlights:true,night:opts.night!==false,blindTime:0,blindPasses:0,blindAward:0,blindArmed:false,braking:false,skill:createSkillState(),focus:createFocus(opts.focusType,opts.focusEnabled!==false),resetId:0,resetHold:0,resetCooldown:0,wallContact:0,wallTouch:0, drift: 0, driftPoints: 0, combo: 0, bestCombo: 0, wallCooldown: 0, collision: 0, checkpoints: 0, timeLeft: Math.ceil(finishDistance/22)+35, finished: false, won: false, manual: !!opts.manual, wet: !!opts.wet, mode, rivalLevel:rivalLevel(rival) };
+  race.gradePhysics=opts.gradePhysics===true;
   if(race.eventKind==='trial'){race.lateral=0;race.boss=null;race.timeLeft=Math.max(race.timeLeft,race.targetTime+30);}
   if(race.eventKind==='grid'){
     race.boss=null;race.place=opts.rivals.length+1;race.fieldSize=race.place;
@@ -148,7 +191,7 @@ export function updateRace(r, input, dt, traffic=null) {
   r.elapsed += dt; r.timeLeft -= dt; r.collision = Math.max(0, r.collision - dt * 2); r.wallCooldown -= dt;
   const resetHeld=r.resetHold>0;r.resetHold=Math.max(0,r.resetHold-dt);r.resetCooldown=Math.max(0,r.resetCooldown-dt);
   if(resetHeld)input={steer:0,throttle:false,brake:true,handbrake:false};
-  r.wallSlow=Math.max(0,r.wallSlow-dt);r.wallTouch=Math.max(0,r.wallTouch-dt);if(r.wallTouch===0)r.wallContact=0;
+  r.wallTouch=Math.max(0,r.wallTouch-dt);if(r.wallTouch===0)r.wallContact=0;
   const concentrating=r.focus.remaining>0&&r.focus.enabled!==false&&r.collision===0,power=focusType(r),counter=r.aiDriver?.counter,undraftedMax=r.car.max*(concentrating?power.topSpeed:1)*(counter?.topSpeed||1),maxSpeed=undraftedMax*draftSpeedMultiplier(r);
   const p = sample(r.track, r.s), speed = r.speed,profile=handling(r.car),edge=roadEdge(r.track);
   // The +Z camera sees world +X on its left; positive player input is screen-right.
@@ -200,23 +243,30 @@ export function updateRace(r, input, dt, traffic=null) {
   const handbrakeDrag=handbrake?(r.handbrakeTime<=.18?6:profile.handbrakeDrag):0;
   const slideLoss=profile.slideLoss*(1-technique*.45)*(r.aiDriver?.style==='Skiller'?1-r.aiDriver.level*.08:1);
   const driveForce=ai?throttle*(accel*overrev+1.05)-1.05:input.throttle&&!braking?accel*overrev:-1.05;
+  if(r.gradePhysics){
+    const grade=r.grade=roadGrade(r.track,r.s);
+    // Gravity acts equally on all cars. Heavier cars retain a little more
+    // momentum under braking for the same brake setup. Hold still at rest.
+    const mass=clamp((Number(r.car.weight)||1200)/1200,.75,1.5);
+    const gravity=-9.81*grade/Math.hypot(1,grade);
+    const inertia=braking?brake*19*(1-1/Math.sqrt(mass))*.32:0;
+    r.speed+=(gravity*(input.throttle?1:Math.min(1,speed/2))+inertia)*dt;
+  }
   r.speed += (driveForce - (braking ? brake*19*(r.car.brakePower||1)*(concentrating?power.braking:1)*(counter?.braking||1) : 0) - handbrakeDrag - .00048 * speed * speed * (1-r.draft.strength*SLIPSTREAM.dragReduction) - r.understeer*3.2 - (Math.abs(r.slipAngle)*speed*.10+r.drift*1.2)*slideLoss) * dt;
   if (Math.abs(r.lateral) > edge-.55) r.speed -= dt * 5;
   const wallSide=Math.sign(r.lateral),scraping=r.wallTouch>0&&r.wallContact===wallSide&&Math.abs(r.lateral)>edge-.2&&wallSide*(r.travelYaw+r.yaw)>0;
   if (Math.abs(r.lateral)>=edge || scraping) {
     const fresh=r.wallContact!==wallSide||r.wallTouch===0;
     r.lateral=wallSide*Math.min(Math.abs(r.lateral),edge);
-    if(fresh&&r.wallCooldown<=0){r.speed*=.69;r.collision=1;r.wallCooldown=.85;r.wallSlow=2.5;penalizeImpact(r);}
+    if(fresh&&r.wallCooldown<=0){r.speed*=.69;r.collision=1;r.wallCooldown=.85;penalizeImpact(r);}
     r.wallContact=wallSide;r.wallTouch=.18;
-    // Scraping remains slower than a clean corner, without reducing progress to
-    // zero. This also prevents using the barrier as a full-throttle turn assist.
-    r.speed=Math.min(r.speed,Math.max(9,Math.min(r.car.max*.72,Math.sqrt(baseGrip/Math.max(.00001,Math.abs(p.curve)))*.60)));
+    // Friction only while physically touching the wall, with no speed cap.
+    if(!fresh)r.speed-=Math.max(0,r.speed)*.18*dt;
     // Slide along the barrier: discard only motion and rotation into the wall.
     // Keeping an outward body yaw used to turn every correction back into it.
     r.travelYaw=wallSide*Math.min(0,wallSide*r.travelYaw);r.yaw=wallSide*Math.min(0,wallSide*r.yaw);r.yawRate=wallSide*Math.min(0,wallSide*r.yawRate);
     r.lateralV=Math.sin(r.travelYaw)*Math.max(0,r.speed);r.slipAngle=r.yaw-r.travelYaw;r.driftAssist=0;r.drift=Math.min(r.drift,.15);r.understeer=Math.min(r.understeer,.35);
   }
-  if(r.wallSlow>0){const bend=Math.max(Math.abs(p.curve),Math.abs(sample(r.track,r.s+32).curve));r.speed=Math.min(r.speed,Math.max(9,Math.min(r.car.max*.5,Math.sqrt(baseGrip/Math.max(.00001,bend))*.6)));}
   // Leaving the wake removes its force, not the momentum already earned.
   // Extra speed coasts down; it cannot grow or exceed the 5% draft ceiling.
   const draftCoast=r.draft.strength>0?Math.min(undraftedMax*(1+SLIPSTREAM.topSpeed),speed-dt*.25):0;

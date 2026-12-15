@@ -1,3 +1,5 @@
+import {recordRouteName} from './sim.mjs';
+import {t} from './i18n.js';
 const $=id=>document.getElementById(id);
 function element(tag,text,className){
   const node=document.createElement(tag);
@@ -26,8 +28,8 @@ function cardTile(card,open,quantity){
 }
 
 export class Collectibles {
-  constructor(account,{screen,preview,view,cars,tracks}){
-    Object.assign(this,{account,screen,preview,view,cars,tracks});
+  constructor(account,{screen,preview,view,cars,tracks,chestCue}){
+    Object.assign(this,{account,screen,preview,view,cars,tracks,chestCue});
     this.receipts=new Map();
     for(const button of document.querySelectorAll('[data-collection-tab]'))button.onclick=()=>this.show(button.dataset.collectionTab);
     for(const input of [$('collection-angle'),$('collection-zoom')])input.oninput=()=>this.updateView();
@@ -198,7 +200,7 @@ export class Collectibles {
       title.textContent=license.displayName;
       const list=element('ul',null,'pilot-records');
       for(const record of license.records){
-        const track=this.tracks.find(track=>track.id===record.track)?.name||record.track;
+        const track=recordRouteName(record.track,t);
         const car=this.cars.find(car=>car.id===record.car)?.code||record.car;
         const time=Math.floor(record.time/60)+':'+(record.time%60).toFixed(3).padStart(6,'0');
         list.append(element('li',[track,car,time,record.night?'noche':'día',record.wet?'lluvia':'seco',record.manual?'MT':'AT',record.source==='online'?'online':'solo'].join(' · ')));
@@ -241,16 +243,20 @@ export class Collectibles {
     opening.hidden=false;
     title.textContent='Abriendo cofre';
     const reveal=()=>{
-      if(!dialog.open||skip.onclick!==reveal||opening.hidden)return;
+      if(!dialog.open||skip.onclick!==skipReveal||opening.hidden)return;
       const focusResults=document.activeElement===skip;
       opening.hidden=true;
       results.hidden=false;
       title.textContent='Cartas obtenidas';
       if(focusResults)(tiles[0]||dialog.querySelector('.close-button')).focus();
     };
-    skip.onclick=reveal;
     dialog.showModal();
     dialog.scrollTop=0;
-    Promise.allSettled(opening.getAnimations({subtree:true}).map(animation=>animation.finished)).then(reveal);
+    const animations=opening.getAnimations({subtree:true});
+    const stopCue=animations.length?this.chestCue?.():null;
+    dialog.addEventListener('close',()=>stopCue?.(),{once:true});
+    const skipReveal=()=>{stopCue?.();reveal();};
+    skip.onclick=skipReveal;
+    Promise.allSettled(animations.map(animation=>animation.finished)).then(reveal);
   }
 }

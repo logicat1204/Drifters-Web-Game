@@ -716,7 +716,7 @@ export class Renderer {
     const {track}=this;
     this.layoutRequests??=new Map();
     if(!this.layoutRequests.has(track.id)){
-      const request=fetch(layoutUrl(track.id),{signal:AbortSignal.timeout(3500)}).then(async response=>response.ok?readTrackLayout(await response.json(),track):null)
+      const request=fetch(layoutUrl(track.id),{signal:AbortSignal.timeout(3500)}).then(async response=>response.ok?readTrackLayout(await response.json(),track.forward||track):null)
         .catch(()=>{this.layoutRequests.delete(track.id);return null;});
       this.layoutRequests.set(track.id,request);
     }
@@ -726,8 +726,11 @@ export class Renderer {
       else this.trackLayout=layout;
     }
   }
-  setTrack(track,layout=this.track?.id===track.id?this.trackLayout:null) {
-    this.track=track;const gl=this.gl;
+  setTrack(route,layout=this.track?.id===route.id?this.trackLayout:null) {
+    this.track=route;const gl=this.gl;
+    // Build terrain and authored props in the editor's original coordinates.
+    // Only the driving frame, signs, gates and destination change direction.
+    const track=route.forward?{...route.forward,reverseScenery:true}:route;
     this.trackLayout=layout;
     this.clearRouteModels();
     for(const mesh of this.landmarkFallbacks?.values()||[])gl.deleteBuffer(mesh.buffer);
@@ -736,7 +739,7 @@ export class Renderer {
     if(this.puddleMesh)gl.deleteBuffer(this.puddleMesh.buffer);
     this.puddleMesh=null;
     if(this.scene)gl.deleteBuffer(this.scene.buffer);if(this.backdrop)gl.deleteBuffer(this.backdrop.buffer);
-    const arrival=planFinishArea(track);
+    const arrival=planFinishArea(route);
     const segments=arrival?.index??track.renderSegments??track.points.length-1;
     const g=new Geometry(),roadIndex=createRoadIndex(track);this.sceneryBounds=[];let seed=track.seed*11231;
     const spans=[];let spanStart=6,spanKind='road',sector=0,baseY=0;
@@ -768,19 +771,29 @@ export class Renderer {
       strip(a,b,-4.9,-4.78,.025,'#d0d2bb');strip(a,b,4.78,4.9,.025,'#d0d2bb');
       if(Math.abs(a.curve)>.005||zone==='coast'||inside)strip(a,b,-.085,.085,.03,'#eba13d');
       else if(i%Math.round(12/track.step)===0)strip(a,b,-.075,.075,.03,'#e2dfcf');
-      dressRoad(track,g,environment,point,strip,a,b,i,zone,inside);
+      if(route.reverse){
+        const j=segments-1-i;
+        const flip=p=>({...p,s:Math.max(0,track.length-p.s),heading:p.heading+Math.PI,curve:-p.curve});
+        dressRoad(route,g,environment,point,strip,flip(b),flip(a),j,zone,inside);
+      }else dressRoad(track,g,environment,point,strip,a,b,i,zone,inside);
       const firstFar=farFoliage.data.length/14;
       environment.step(i,a,b);
       if(farFoliage.data.length/14>firstFar)farSpans.push({first:firstFar,count:farFoliage.data.length/14-firstFar,kind:'foliage-far',sector,baseY});
       layer('road');
-      if(i===segments-1)for(let k=0;k<12;k++)strip(a,b,-5.2+k*.87,-5.2+(k+1)*.87,.04,k%2?'#d1d2bd':'#171f22');
+      if(i===(route.reverse?0:segments-1))for(let k=0;k<12;k++)strip(a,b,-5.2+k*.87,-5.2+(k+1)*.87,.04,k%2?'#d1d2bd':'#171f22');
       if((i+1)%Math.max(1,Math.round(96/track.step))===0)endChunk();
+    }
+    if(route.reverse){
+      for(const light of environment.lights)light.s=route.length-light.s;
+      environment.landmarks=environment.landmarks.map(p=>({...p,s:route.length-p.s}));
+      environment.tunnels=environment.tunnels.map(t=>({...t,start:route.length-t.end,end:route.length-t.start,
+        first:segments-1-t.last,last:segments-1-t.first}));
     }
     if(arrival){
       endChunk();baseY=arrival.origin.y;
       buildFinishArea(g,environment,layer,point);
     }
-    this.spectatorSpots=detailed?this.findSpectatorSpots(track,ground,roadIndex,environment):[];
+    this.spectatorSpots=detailed?this.findSpectatorSpots(route,ground,roadIndex,environment):[];
     this.setLandmarkPreview(environment.landmarks);
     endChunk();
     const farFirst=g.data.length/14;

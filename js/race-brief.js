@@ -11,14 +11,15 @@ const cycle=(n,delta,count)=>(n+delta+count)%count;
 
 // Keep changes local until confirmation. The course, car and campaign rules
 // are still validated by the existing race launch path.
-export function openRaceBrief({track,map,car,stage,songs,current,launch}){
+export function openRaceBrief({track,map,car,stage,songs,current,launch,elevationChange=0}){
   const dialog=$('race-brief'),go=$('brief-go'),rows=$('brief-rows');
   if(dialog.open)return;
   $('brief-adjust').hidden=!!stage;
   $('brief-mode').textContent=stage?t('CAMPAÑA')+'   /   '+t(stage.name):'TIME ATTACK';
   $('brief-course').textContent=track.name;
   $('brief-car').textContent=car.brand+' '+car.code+' · '+car.name;
-  $('brief-map').replaceChildren(map.cloneNode(true),text('span',(track.length/1000).toFixed(2)+' KM'));
+  const distanceLabel=(track.length/1000).toFixed(2)+' KM',distanceBadge=text('span',distanceLabel);
+  $('brief-map').replaceChildren(map.cloneNode(true),distanceBadge);
   const entry=$('brief-entry'),conditions=$('brief-conditions');
   entry.replaceChildren();conditions.replaceChildren();rows.replaceChildren();
   if(stage){
@@ -41,6 +42,21 @@ export function openRaceBrief({track,map,car,stage,songs,current,launch}){
   }
 
   const fields=[];
+  const dots=[];
+  const path=$('brief-map').querySelector('path');
+  const arrow=document.createElementNS('http://www.w3.org/2000/svg','polygon');
+  arrow.setAttribute('points','3.1,0 -2.3,-2 -1.3,0 -2.3,2');
+  arrow.setAttribute('class','route-arrow');
+  function orient(reverse){
+    if(!dots.length)return;
+    dots.forEach((dot,i)=>dot.setAttribute('fill',Boolean(i)===reverse?'#effaff':'#ffca63'));
+    const change=reverse?-elevationChange:elevationChange;
+    distanceBadge.textContent=distanceLabel+(change?'  /  '+(change>0?'+':'−')+Math.abs(change)+' M':'');
+    const length=path.getTotalLength(),s=length*(reverse ? .8 : .2);
+    const p=path.getPointAtLength(s),a=path.getPointAtLength(s-1),b=path.getPointAtLength(s+1);
+    const angle=Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI+(reverse?180:0);
+    arrow.setAttribute('transform','translate('+p.x+' '+p.y+') rotate('+angle+')');
+  }
   function selector(title,options,index){
     const row=document.createElement('div'),caption=text('small',''),value=text('strong','');
     const label=document.createElement('div');
@@ -54,6 +70,7 @@ export function openRaceBrief({track,map,car,stage,songs,current,launch}){
         caption.textContent=t(title)+'   /   '+(selected.default?t('Canción predeterminada'):(field.index+1)+' · '+options.length);
         value.textContent=selected.name;
         value.title=selected.name;
+        if(title==='Sentido')orient(field.index===1);
       }
     };
     const arrow=delta=>{
@@ -72,7 +89,7 @@ export function openRaceBrief({track,map,car,stage,songs,current,launch}){
   }
   const selectors=[];
   if(!stage){
-    for(const [id,name] of [['daytime','Hora del día'],['time-weather','Clima']]){
+    for(const [id,name] of [['time-direction','Sentido'],['daytime','Hora del día'],['time-weather','Clima']]){
       const select=$(id);
       const field=selector(name,[...select.options].map(o=>({name:o.textContent})),select.selectedIndex);
       selectors.push({select,field});
@@ -108,14 +125,15 @@ export function openRaceBrief({track,map,car,stage,songs,current,launch}){
     go.focus({preventScroll:true});
   };
   dialog.showModal();
-  const path=$('brief-map').querySelector('path');
-  for(const [distance,fill] of [[0,'#effaff'],[path.getTotalLength(),'#ffca63']]){
+  for(const distance of [0,path.getTotalLength()]){
     const dot=document.createElementNS('http://www.w3.org/2000/svg','circle');
     const {x,y}=path.getPointAtLength(distance);
     dot.setAttribute('cx',x);dot.setAttribute('cy',y);dot.setAttribute('r','1.65');
-    dot.setAttribute('fill',fill);dot.setAttribute('stroke','#0b1521');dot.setAttribute('stroke-width','.54');
+    dots.push(dot);dot.setAttribute('stroke','#0b1521');dot.setAttribute('stroke-width','.54');
     path.parentElement.append(dot);
   }
+  path.parentElement.append(arrow);
+  orient(!stage&&selectors[0].field.index===1);
   go.focus({preventScroll:true});
   dialog.scrollTop=0;
 }
