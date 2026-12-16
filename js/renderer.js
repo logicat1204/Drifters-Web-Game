@@ -1,10 +1,11 @@
 import {COMPLEMENT_MODELS} from './roadside-complements.mjs';
 import {createTerrainField} from './terrain-field.mjs';
 import {planFinishArea,buildFinishArea} from './finish-area.mjs';
+import {ROUND_TRIP_TRACK} from './round-trip.mjs';
 import {PART2_MODELS} from './scenery-part2.mjs';
 import {packScene,boundsDistance} from './scene-batches.mjs';
 import {applyBuild,appearanceKey} from './tuning.mjs';
-import { ALL_CARS as CARS, STARTER_CARS, sample, worldAt, mix, clamp } from './sim.mjs';
+import { ALL_CARS as CARS, STARTER_CARS, sample, worldAt, mix, clamp,roadEdge } from './sim.mjs';
 import { createRoadIndex } from './scenery.mjs';
 import {FOCUS_TYPES} from './focus.mjs';
 import {chunkVisible,viewPlanes,mirrorLayout,SCENERY_DISTANCES,fadeBetween} from './render-performance.mjs';
@@ -54,7 +55,8 @@ function roadBankHeight(track,curve,lateral){
 }
 function visualRoadPose(track,s,lateral=0){
   const p=worldAt(track,s,lateral);
-  p.y+=roadBankHeight(track,p.curve,lateral);
+  const turn=track.roundTrip;
+  if(!turn||s<turn.turnStart||s>=turn.returnStart)p.y+=roadBankHeight(track,p.curve,lateral);
   return p;
 }
 const sub = (a,b) => a.map((v,i)=>v-b[i]);
@@ -716,7 +718,8 @@ export class Renderer {
     const {track}=this;
     this.layoutRequests??=new Map();
     if(!this.layoutRequests.has(track.id)){
-      const request=fetch(layoutUrl(track.id),{signal:AbortSignal.timeout(3500)}).then(async response=>response.ok?readTrackLayout(await response.json(),track.forward||track):null)
+      const outbound=track.roundTrip?.outbound||track;
+      const request=fetch(layoutUrl(track.id),{signal:AbortSignal.timeout(3500)}).then(async response=>response.ok?readTrackLayout(await response.json(),outbound.forward||outbound):null)
         .catch(()=>{this.layoutRequests.delete(track.id);return null;});
       this.layoutRequests.set(track.id,request);
     }
@@ -730,7 +733,8 @@ export class Renderer {
     this.track=route;const gl=this.gl;
     // Build terrain and authored props in the editor's original coordinates.
     // Only the driving frame, signs, gates and destination change direction.
-    const track=route.forward?{...route.forward,reverseScenery:true}:route;
+    const duel=route.roundTrip,road=duel?{...duel.outbound,roundTripScenery:true}:route;
+    const track=road.forward?{...road.forward,reverseScenery:true}:road;
     this.trackLayout=layout;
     this.clearRouteModels();
     for(const mesh of this.landmarkFallbacks?.values()||[])gl.deleteBuffer(mesh.buffer);
@@ -739,7 +743,7 @@ export class Renderer {
     if(this.puddleMesh)gl.deleteBuffer(this.puddleMesh.buffer);
     this.puddleMesh=null;
     if(this.scene)gl.deleteBuffer(this.scene.buffer);if(this.backdrop)gl.deleteBuffer(this.backdrop.buffer);
-    const arrival=planFinishArea(route);
+    const arrival=planFinishArea(road,{turnaround:!!duel&&road.id!==ROUND_TRIP_TRACK});
     const segments=arrival?.index??track.renderSegments??track.points.length-1;
     const g=new Geometry(),roadIndex=createRoadIndex(track);this.sceneryBounds=[];let seed=track.seed*11231;
     const spans=[];let spanStart=6,spanKind='road',sector=0,baseY=0;
@@ -771,29 +775,45 @@ export class Renderer {
       strip(a,b,-4.9,-4.78,.025,'#d0d2bb');strip(a,b,4.78,4.9,.025,'#d0d2bb');
       if(Math.abs(a.curve)>.005||zone==='coast'||inside)strip(a,b,-.085,.085,.03,'#eba13d');
       else if(i%Math.round(12/track.step)===0)strip(a,b,-.075,.075,.03,'#e2dfcf');
-      if(route.reverse){
+      if(road.reverse){
         const j=segments-1-i;
         const flip=p=>({...p,s:Math.max(0,track.length-p.s),heading:p.heading+Math.PI,curve:-p.curve});
-        dressRoad(route,g,environment,point,strip,flip(b),flip(a),j,zone,inside);
+        dressRoad(road,g,environment,point,strip,flip(b),flip(a),j,zone,inside);
       }else dressRoad(track,g,environment,point,strip,a,b,i,zone,inside);
       const firstFar=farFoliage.data.length/14;
       environment.step(i,a,b);
       if(farFoliage.data.length/14>firstFar)farSpans.push({first:firstFar,count:farFoliage.data.length/14-firstFar,kind:'foliage-far',sector,baseY});
       layer('road');
-      if(i===(route.reverse?0:segments-1))for(let k=0;k<12;k++)strip(a,b,-5.2+k*.87,-5.2+(k+1)*.87,.04,k%2?'#d1d2bd':'#171f22');
+      if(!duel&&i===(road.reverse?0:segments-1))for(let k=0;k<12;k++)strip(a,b,-5.2+k*.87,-5.2+(k+1)*.87,.04,k%2?'#d1d2bd':'#171f22');
       if((i+1)%Math.max(1,Math.round(96/track.step))===0)endChunk();
     }
-    if(route.reverse){
-      for(const light of environment.lights)light.s=route.length-light.s;
-      environment.landmarks=environment.landmarks.map(p=>({...p,s:route.length-p.s}));
-      environment.tunnels=environment.tunnels.map(t=>({...t,start:route.length-t.end,end:route.length-t.start,
+    if(road.reverse){
+      for(const light of environment.lights)light.s=road.length-light.s;
+      environment.landmarks=environment.landmarks.map(p=>({...p,s:road.length-p.s}));
+      environment.tunnels=environment.tunnels.map(t=>({...t,start:road.length-t.end,end:road.length-t.start,
         first:segments-1-t.last,last:segments-1-t.first}));
     }
     if(arrival){
       endChunk();baseY=arrival.origin.y;
       buildFinishArea(g,environment,layer,point);
     }
-    this.spectatorSpots=detailed?this.findSpectatorSpots(route,ground,roadIndex,environment):[];
+    if(duel){
+      const line=route.length-duel.finish;
+      layer('road');
+      for(let k=0;k<12;k++)strip(sample(road,line-.55),sample(road,line+.55),-5.2+k*.87,-5.2+(k+1)*.87,.05,k%2?'#e7e7dc':'#171f22');
+      for(let d=1;d<duel.turn.length-2;d+=3){
+        const a={...duel.turn.at(d),curve:0},b={...duel.turn.at(d+1.5),curve:0};
+        strip(a,b,-.075,.075,.048,'#f2b558');
+        const edge=roadEdge(route,duel.turnStart+d+.75);
+        for(const side of [-1,1])strip(a,b,side*edge,side*(edge-.06),.044,'#d5cbb8');
+      }
+      const {apron}=duel,cone=[apron.x+Math.sin(apron.heading)*14,apron.y,apron.z+Math.cos(apron.heading)*14];
+      environment.emit('traffic_cone',cone,apron.heading,1.4);
+    }
+    this.spectatorSpots=detailed?this.findSpectatorSpots(road,ground,roadIndex,environment):[];
+    if(duel)environment.tunnels=environment.tunnels.concat(environment.tunnels.map(t=>({
+      ...t,start:route.length-t.end,end:route.length-t.start
+    })));
     this.setLandmarkPreview(environment.landmarks);
     endChunk();
     const farFirst=g.data.length/14;
@@ -1067,7 +1087,7 @@ export class Renderer {
     gl.depthMask(true);
   }
   buildPuddleMesh(){
-    const {track,environment}=this,geometry=new Geometry(),chunks=[];
+    const {environment}=this,track=this.track.roundTrip?.outbound||this.track,geometry=new Geometry(),chunks=[];
     // Widely spaced pools follow road level and collect along the low shoulder.
     for(let s=49,index=0;s<track.length-25;s+=87+(index*31)%68,index++){
       if(environment.tunnels.some(t=>s>t.start-9&&s<t.end+9))continue;

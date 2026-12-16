@@ -5,6 +5,7 @@ import {ALL_CARS,HANDLING_VERSION} from '../js/sim.mjs';
 import {COSMETICS,avatarInventory} from '../js/avatar.mjs';
 import {campaignStage} from '../js/campaign.mjs';
 import {campaignEvent,campaignFocusUnlocks} from '../js/campaign-events.mjs';
+import {campaignTimingVersion} from '../js/campaign-formats.mjs';
 import {UPGRADES,VEHICLE_PARTS,stockBuild,validateBuild} from '../js/tuning.mjs';
 import {avatarSvg,campaignPayout,chestReward,checkChapterStory,checkRecordFilters,derivePassword,hashToken,nonCampaignPayout,password,profileUpdate,runDocument,username} from './store.mjs';
 import {emailAddress,duplicateEmail,emailAlreadyLinked,invalidCredentials} from './account-email.mjs';
@@ -32,7 +33,7 @@ export function pilotView(pilot){
     hasPhoto:p.has_photo,defaultCar:p.default_car,arcadeStage:p.arcade_stage,onboarded:!!p.onboarded,garage,coins:pilot.balance,
     cars:pilot.cars.map(row=>row.car_id),cosmetics:avatarInventory(pilot.inventory.map(row=>row.item_id)),music:pilot.music.map(row=>row.song_id),
     chapterStories:pilot.stories.map(row=>row.chapter_id+':'+row.phase),campaignChests:pilot.chests||[],focusUnlocked:campaignFocusUnlocks(pilot.campaign.map(row=>row.level_id),pilot.chests||[]),
-    campaign:pilot.campaign.map(row=>({id:row.level_id,bestTime:row.handling===HANDLING_VERSION?row.best_time:null,bestPoints:row.best_points,rewardCoins:row.reward_coins}))
+    campaign:pilot.campaign.map(row=>({id:row.level_id,bestTime:row.handling===campaignTimingVersion(campaignEvent(row.level_id),HANDLING_VERSION)?row.best_time:null,bestPoints:row.best_points,rewardCoins:row.reward_coins}))
   };
 }
 
@@ -340,7 +341,8 @@ export class MongoStore {
           await this.runs.insertOne({_id,...run},{session});
           const {entitlement,coins}=campaignPayout(stage,pilot.campaign,run,r.campaignRules);
           const old=pilot.campaign.find(row=>row.level_id===stage.id);
-          const progress={level_id:stage.id,handling:run.handling,best_time:Math.min(run.elapsed,old?.handling===run.handling?old.best_time:Infinity),best_points:Math.max(run.points,old?.best_points??run.points),
+          const timingVersion=campaignTimingVersion(r.campaignRules?stage:null,run.handling);
+          const progress={level_id:stage.id,handling:timingVersion,best_time:Math.min(run.elapsed,old?.handling===timingVersion?old.best_time:Infinity),best_points:Math.max(run.points,old?.best_points??run.points),
             reward_coins:Math.max(entitlement,old?.reward_coins??0),cleared_at:old?.cleared_at??run.created_at};
           const campaign=[...pilot.campaign.filter(row=>row.level_id!==stage.id),progress];
           await this.pilots.updateOne({_id:userId},{$set:{campaign},$inc:{balance:coins}},{session});

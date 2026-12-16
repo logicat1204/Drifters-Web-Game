@@ -13,6 +13,7 @@ import {EXPANSION_TRACKS} from './expansion-courses.mjs';
 import {EXPANSION_PATHS} from './expansion-paths.mjs';
 import {EXPANSION_DRIVERS} from './expansion-drivers.mjs';
 import {buildAuthoredTrack} from './track-geometry.mjs';
+import {ROUND_TRIP_START,ROUND_TRIP_RIVAL,TURN_LANE_EDGE,turnaroundPath,turningAround,assistedTurn,turnLaneAmount} from './round-trip.mjs';
 const AUTHORED_COURSES={...TRACED_COURSES,...EXPANSION_PATHS,ashinoko:ASHINOKO_COURSE};
 const guestRivals=Object.fromEntries(EXPANSION_DRIVERS.map(([,id,name,car,color,level,style])=>[id,{id,name,short:name,car,color,level,style}]));
 Object.assign(RIVALS,guestRivals);
@@ -21,7 +22,10 @@ export const ALL_TRACKS=[...TRACKS,...CAMPAIGN_TRACKS,...EXPANSION_TRACKS];
 export const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 export const mix = (a, b, t) => a + (b - a) * t;
 export const HANDLING_VERSION='v10';
-export function steeringAngle(speed){return .5/(1+Math.max(0,speed)*.045);}
+export function steeringAngle(speed,race){
+  const corner=race?.turnControl==='manual'?turnLaneAmount(race.track,race.s):0;
+  return .5/(1+Math.max(0,speed)*.045)+corner*.24*clamp((17-speed)/8,0,1);
+}
 export function steeringAlignment(r,brake=0,handbrake=false){
   const turning=Math.abs(r.steer)>.32&&r.speed>16;
   const alignment=r.aiDriver?9.5-(turning&&r.aiDriver.style!=='Grip'?3.3*brake:0):turning&&brake?6.2:9.5;
@@ -35,17 +39,20 @@ export const HANDLING_PROFILES=Object.freeze({
 const handling=car=>HANDLING_PROFILES[car.profile]||HANDLING_PROFILES.balanced;
 export function lateralGrip(car,wet=false){return 20*car.grip*handling(car).grip*(wet?(car.aiWetGripRetention??.75):1);}
 export function cornerSpeed(car,curve,wet=false){return Math.sqrt(lateralGrip(car,wet)/Math.max(.00001,Math.abs(curve)));}
-export function roadEdge(track){return Math.max(1.8,(track.width||10.6)/2-.65);}
+export function roadEdge(track,s){
+  const width=Math.max(1.8,(track.width||10.6)/2-.65);
+  return Number.isFinite(s)?mix(width,TURN_LANE_EDGE,turnLaneAmount(track,s)):width;
+}
 export function cornerTechnique(r,curve,handbrake=false){
   if(handbrake||r.driftAssist<=.08||r.speed<12||r.collision>0||r.wallTouch>0||Math.abs(curve)<.0012)return 0;
   const slip=Math.abs(r.slipAngle||0),entry=clamp((slip-.025)/.10,0,1),control=clamp((.48-slip)/.20,0,1);
   const alignment=clamp((.24-Math.abs(r.travelYaw||0))/.14,0,1);
-  const space=clamp((roadEdge(r.track)-.25-Math.abs(r.lateral))/.6,0,1);
+  const space=clamp((roadEdge(r.track,r.s)-.25-Math.abs(r.lateral))/.6,0,1);
   return entry*control*alignment*space;
 }
 export function toggleHeadlights(r){r.headlights=!r.headlights;return r.headlights;}
 export function repositionRace(r){
-  if(r.finished||r.countdown>0||r.resetCooldown>0)return false;
+  if(r.finished||r.countdown>0||r.resetCooldown>0||assistedTurn(r))return false;
   cancelFocus(r);clearDraft(r);r.contactCooldown=0;
   Object.assign(r,{lateral:0,speed:0,yaw:0,yawRate:0,travelYaw:0,lateralV:0,steer:0,gripUsage:0,understeer:0,driftAssist:0,slipAngle:0,drift:0,combo:0,gear:1,rpm:1000,handbrakeDown:false,handbrakeTime:0,braking:true,collision:0,wallCooldown:0,wallContact:0,wallTouch:0,blindArmed:false,blindTime:0,resetHold:.45,resetCooldown:2,resetId:(r.resetId||0)+1});
   Object.assign(r.skill,{chain:0,intensity:0,level:0,corner:false,clean:false,quiet:0,cornerPoints:0,peak:0,award:null,flash:0});
@@ -72,10 +79,20 @@ export function routeDirection(id,reverse=false){
 }
 // Original record keys stay valid in local saves. Only the alternate route
 // needs a new key, shared by the verifier, rankings and pilot licenses.
-export const recordTrack=(id,reverse=false)=>reverse?id+':reverse':id;
+export const recordTrack=(id,reverse=false,roundTrip=false,turnControl='assisted')=>{
+  const key=roundTrip?id+':round-trip'+(turnControl==='manual'?'-manual':''):id;
+  return reverse?key+':reverse':key;
+};
 export function recordRouteName(key,translate){
-  const route=ALL_TRACKS.find(t=>key===t.id||key===recordTrack(t.id,true));
-  return route?route.name+' · '+translate(routeDirection(route.id,key!==route.id)):key;
+  const [id,kind,direction]=key.split(':');
+  const route=ALL_TRACKS.find(t=>t.id===id);
+  if(!route)return key;
+  if(kind==='laps-2')return route.name+' · '+translate('2 vueltas');
+  if(kind==='round-trip'||kind==='round-trip-manual'){
+    const label=translate(direction==='reverse'?'Subida → Bajada':'Bajada → Subida');
+    return route.name+' · '+label+(kind==='round-trip-manual'?' · '+translate('Giro manual'):'');
+  }
+  return route.name+' · '+translate(routeDirection(id,kind==='reverse'));
 }
 export function makeTrack(config,reverse=false) {
   if(reverse)return reverseTrack(makeTrack(config));
@@ -121,6 +138,14 @@ export function reverseTrack(forward){
     sectionLengths,sectionEnds:sectionLengths?.map(n=>end+=n)};
 }
 export function sample(track, s) {
+  if(track.roundTrip){
+    const {outbound,inbound,turnStart,returnStart,turn}=track.roundTrip;
+    if(s<turnStart)return sample(outbound,s);
+    if(s<returnStart)return turn.at(s-turnStart);
+    const p=sample(inbound,s-returnStart);
+    if(outbound.reverse)p.heading+=2*Math.PI;
+    return p;
+  }
   // Legacy layouts such as Atami end between two samples. Mirror their
   // original interpolation exactly, even at the fractional last segment.
   if(track.forward&&!track.forward.renderSegments&&s<=track.length){
@@ -139,6 +164,27 @@ export function worldAt(track, s, lateral = 0) {
   p.x += Math.cos(p.heading) * lateral; p.z -= Math.sin(p.heading) * lateral;
   return p;
 }
+export function makeRoundTripTrack(config,reverse=false){
+  const outbound=makeTrack(config,reverse);
+  if(outbound.closed)throw Error('El duelo ida y vuelta requiere un trayecto abierto.');
+  const inbound=reverseTrack(outbound),turnStart=outbound.length,apron=sample(outbound,turnStart);
+  const turn=turnaroundPath(apron),returnStart=turnStart+turn.length;
+  const length=returnStart+inbound.length,renderSegments=Math.ceil(length/4);
+  const track={...outbound,closed:false,length,renderSegments,step:length/renderSegments,
+    roundTrip:{outbound,inbound,turnStart,returnStart,apron,turn,finish:length-ROUND_TRIP_START}};
+  const splits=route=>route.sectionEnds?.slice(0,-1)||[.25,.5,.75].map(f=>f*route.length);
+  track.sectionEnds=[...splits(outbound),turnStart,returnStart,...splits(inbound).map(s=>returnStart+s),length];
+  track.points=Array.from({length:renderSegments+1},(_,i)=>{
+    const s=i*track.step;
+    return {...sample(track,s),s};
+  });
+  return track;
+}
+export function makeRaceTrack(config,{roundTrip=false,reverse=false}={}){
+  return roundTrip?makeRoundTripTrack(config,reverse):makeTrack(config,reverse);
+}
+
+export const raceFinishDistance=(track,laps=1)=>track.roundTrip?.finish??track.length*(track.closed?laps:1);
 export function campaignRivalStart(gridIndex){
   return gridIndex===undefined?{s:24,lateral:1.25}:{s:gridIndex<2?22:12,lateral:gridIndex%2===0?1.7:-1.7};
 }
@@ -148,10 +194,17 @@ export function roadGrade(track,s){
 }
 export function createRace(car, track, opts = {}) {
   if(opts.build)car=applyBuild(car,opts.build);
-  const mode=opts.mode||'battle',rival=opts.rival||RIVALS[track.rival];
-  const laps=track.closed?(opts.laps||1):1,finishDistance=track.length*laps;
+  const mode=opts.mode||'battle',rival=opts.rival||(track.roundTrip?ROUND_TRIP_RIVAL:RIVALS[track.rival]);
+  const laps=track.closed?(opts.laps||1):1,finishDistance=raceFinishDistance(track,laps);
   const race={ car, track, rival,draft:createDraft(),contactCooldown:0,boss:createBossState(rival),aiDriver:opts.aiDriver?createAIDriver(opts.aiDriver):null, campaignStage:opts.campaignStage||null, eventKind:opts.eventKind||null,campaignRules:!!opts.campaignRules,laps,finishDistance,targetTime:opts.targetTime||null,rematch:opts.rematch===true,fog:!!opts.fog,s: 12, lateral: -1.7, speed: 0, yaw: 0, yawRate:0, travelYaw:0, lateralV: 0, steer: 0, gripUsage:0, understeer:0, cornerSpeed:car.max, handbrakeDown:false,handbrakeTime:0, driftAssist:0, slipAngle:0, gear: 1, rpm: 1000, elapsed: 0, countdown: 3, rivalS: 24, rivalSpeed: 0, rivalLateral:1.5,rivalYaw:0,rivalFinished:false, opponent:null,rivalBraking:false,rivalSteer:0,headlights:true,night:opts.night!==false,blindTime:0,blindPasses:0,blindAward:0,blindArmed:false,braking:false,skill:createSkillState(),focus:createFocus(opts.focusType,opts.focusEnabled!==false),resetId:0,resetHold:0,resetCooldown:0,wallContact:0,wallTouch:0, drift: 0, driftPoints: 0, combo: 0, bestCombo: 0, wallCooldown: 0, collision: 0, checkpoints: 0, timeLeft: Math.ceil(finishDistance/22)+35, finished: false, won: false, manual: !!opts.manual, wet: !!opts.wet, mode, rivalLevel:rivalLevel(rival) };
   race.gradePhysics=opts.gradePhysics===true;
+  if(track.roundTrip){
+    race.turnControl=opts.turnControl==='manual'?'manual':'assisted';
+    race.s=race.rivalS=ROUND_TRIP_START;
+    race.turnSplit=race.rivalTurnSplit=null;
+    race.turnExitSplit=race.rivalTurnExitSplit=null;
+    race.timeLeft=Math.ceil(finishDistance/23)+75;
+  }
   if(race.eventKind==='trial'){race.lateral=0;race.boss=null;race.timeLeft=Math.max(race.timeLeft,race.targetTime+30);}
   if(race.eventKind==='grid'){
     race.boss=null;race.place=opts.rivals.length+1;race.fieldSize=race.place;
@@ -177,23 +230,68 @@ export function rivalCar(rival){
  return {...base,accel:base.accel*tune.accel*(ng?1.22:1),max:base.max*tune.max*(ng?1.10:1),grip:base.grip*tune.grip*(ng?1.16:1),brakePower:(base.brakePower||1)*tune.brakes*(ng?1.20:1),aiWetGripRetention:.96,color:rival.color||base.color};
 }
 export function rivalDriverInput(r,o,dt){return driveRival(r,o,dt,{sample,lateralGrip,steeringAngle,steeringAlignment,clamp});}
+const precision=100000;
+const continuousMotion=['s','lateral','speed','yaw','yawRate','travelYaw','lateralV','steer','driftAssist','understeer','slipAngle','drift','targetLine'];
+const continuousPedals=['slide','slip','slipRate','pedal','brake','throttle'];
+function stabilizeDuel(r){
+  // Browser and server builds of V8 can differ by a few ULPs in trig and
+  // easing. Repeated contact amplifies those differences over a long duel.
+  const atExit=r.s===r.track.roundTrip.returnStart;
+  for(const key of continuousMotion)
+    if(Number.isFinite(r[key])&&(key!=='s'||!atExit))r[key]=Math.round(r[key]*precision)/precision;
+  if(r.aiDriver)for(const key of continuousPedals)
+    if(Number.isFinite(r.aiDriver[key]))r.aiDriver[key]=Math.round(r.aiDriver[key]*precision)/precision;
+  r.draft.strength=Math.round(r.draft.strength*precision)/precision;
+}
+function stepTurn(r,dt){
+  const {turnStart,returnStart}=r.track.roundTrip;
+  if(!r.turnEntry){
+    r.turnEntry={speed:clamp(r.speed,9,15),lateral:r.lateral,yaw:r.yaw};
+    clearDraft(r);
+  }
+  const progress=(r.s-turnStart)/(returnStart-turnStart);
+  const merge=clamp(progress*6,0,1),ease=merge*merge*(3-2*merge);
+  const speed=10-2.5*Math.sin(Math.PI*progress);
+  r.speed=mix(r.turnEntry.speed,speed,ease);
+  r.lateral=r.turnEntry.lateral*(1-ease);
+  r.yaw=r.travelYaw=r.turnEntry.yaw*(1-ease);
+  r.yawRate=r.lateralV=r.steer=r.slipAngle=r.drift=r.driftAssist=0;
+  r.braking=progress<.5;r.throttlePressure=0;
+  r.rpm=2000+r.speed*125;
+  if(!r.manual)r.gear=1;
+  r.s=Math.min(returnStart,r.s+r.speed*dt);
+}
 export function updateRace(r, input, dt, traffic=null) {
   if (r.finished) return;
   dt = clamp(dt, 0, .05);
   if (r.countdown > 0) { r.countdown = Math.max(0, r.countdown - dt); return; }
   const beforePlayer=vehiclePose(r),frameStartS=r.s;
   const duel=r.mode!=='time'&&!['trial','grid'].includes(r.eventKind);
-  if(duel&&!r.opponent){r.opponent=createRace(rivalCar(r.rival),r.track,{mode:'time',wet:r.wet,night:r.night,focusEnabled:false,aiDriver:r.rival});Object.assign(r.opponent,campaignRivalStart(),{countdown:0,timeLeft:10000});}
+  const roundTrip=r.track.roundTrip,turning=turningAround(r),assisted=assistedTurn(r);
+  if(duel&&!r.opponent){
+    r.opponent=createRace(rivalCar(r.rival),r.track,{mode:'time',wet:r.wet,night:r.night,focusEnabled:false,aiDriver:r.rival,laps:r.laps,gradePhysics:r.gradePhysics,turnControl:r.turnControl});
+    const start=roundTrip?{s:ROUND_TRIP_START,lateral:1.7}:campaignRivalStart();
+    Object.assign(r.opponent,start,{countdown:0,timeLeft:10000});
+  }
   const beforeOpponent=r.opponent?vehiclePose(r.opponent):null;
   const gridBefore=r.grid?.map(vehiclePose);
   r.contactCooldown=Math.max(0,(r.contactCooldown||0)-dt);
   updateSlipstream(r,traffic||gridBefore||(r.opponent?[beforeOpponent]:[]),dt,worldAt);
   r.elapsed += dt; r.timeLeft -= dt; r.collision = Math.max(0, r.collision - dt * 2); r.wallCooldown -= dt;
+  if(assisted){
+    stepTurn(r,dt);
+    updateFocus(r,dt,0,lateralGrip(r.car,r.wet));
+  }else{
+  const manualTurn=turning&&r.turnControl==='manual';
   const resetHeld=r.resetHold>0;r.resetHold=Math.max(0,r.resetHold-dt);r.resetCooldown=Math.max(0,r.resetCooldown-dt);
   if(resetHeld)input={steer:0,throttle:false,brake:true,handbrake:false};
   r.wallTouch=Math.max(0,r.wallTouch-dt);if(r.wallTouch===0)r.wallContact=0;
   const concentrating=r.focus.remaining>0&&r.focus.enabled!==false&&r.collision===0,power=focusType(r),counter=r.aiDriver?.counter,undraftedMax=r.car.max*(concentrating?power.topSpeed:1)*(counter?.topSpeed||1),maxSpeed=undraftedMax*draftSpeedMultiplier(r);
-  const p = sample(r.track, r.s), speed = r.speed,profile=handling(r.car),edge=roadEdge(r.track);
+  const p = sample(r.track, r.s), speed = r.speed,profile=handling(r.car),edge=roadEdge(r.track,r.s);
+  if(roundTrip&&r.turnControl==='assisted'&&r.s<roundTrip.turnStart){
+    const remaining=roundTrip.turnStart-r.s;
+    if(remaining<65&&speed>Math.sqrt(12**2+2*14*remaining))input={...input,throttle:false,brake:true};
+  }
   // The +Z camera sees world +X on its left; positive player input is screen-right.
   const targetSteer = -clamp(input.steer || 0, -1, 1);
   r.steer = mix(r.steer, targetSteer, 1 - Math.exp(-dt * profile.steering));
@@ -215,7 +313,7 @@ export function updateRace(r, input, dt, traffic=null) {
   // The friction budget limits the *velocity direction*, independently of body
   // rotation. More steering cannot create more lateral force at excessive speed.
   const budget=grip*(ai?1-throttle*(1-profile.throttleGrip)-brake*.04:input.throttle?profile.throttleGrip:braking?.96:1)*(handbrake?.66:1);
-  const requestedRate=speed/wheelbase*Math.tan(r.steer*steeringAngle(speed));
+  const requestedRate=speed/wheelbase*Math.tan(r.steer*steeringAngle(speed,r));
   const yawBudget=budget/Math.max(6,speed)*(1+r.driftAssist*(r.aiDriver?.style==='Skiller'?1.35:.75));
   const bodyRate=clamp(requestedRate,-yawBudget,yawBudget);
   r.yawRate=mix(r.yawRate,bodyRate,1-Math.exp(-dt*(r.aiDriver?.style==='Skiller'?24:r.aiDriver?.style==='Complete'?18:r.driftAssist>0?14:11)));
@@ -223,8 +321,9 @@ export function updateRace(r, input, dt, traffic=null) {
   const travelRate=clamp((r.yaw-r.travelYaw-(r.aiDriver?.slip||0))*alignment,-budget/Math.max(6,speed),budget/Math.max(6,speed));
   const progressRate=speed*Math.cos(r.travelYaw)/clamp(1-p.curve*r.lateral,.65,1.35);
   const roadRate=p.curve*Math.max(0,progressRate);
-  r.yaw=clamp(r.yaw+(r.yawRate-roadRate)*dt,-1.4,1.4);
-  r.travelYaw=clamp(r.travelYaw+(travelRate-roadRate)*dt,-1.4,1.4);
+  const yawLimit=manualTurn?Math.PI:1.4;
+  r.yaw=clamp(r.yaw+(r.yawRate-roadRate)*dt,-yawLimit,yawLimit);
+  r.travelYaw=clamp(r.travelYaw+(travelRate-roadRate)*dt,-yawLimit,yawLimit);
   r.slipAngle=r.yaw-r.travelYaw;
   // Sliding requires a rear-axle release. Ordinary steering is grip driving.
   const slide=clamp((Math.abs(r.slipAngle)-.08)*4,0,1);
@@ -261,10 +360,12 @@ export function updateRace(r, input, dt, traffic=null) {
     if(fresh&&r.wallCooldown<=0){r.speed*=.69;r.collision=1;r.wallCooldown=.85;penalizeImpact(r);}
     r.wallContact=wallSide;r.wallTouch=.18;
     // Friction only while physically touching the wall, with no speed cap.
-    if(!fresh)r.speed-=Math.max(0,r.speed)*.18*dt;
+    if(!fresh)r.speed-=Math.max(0,r.speed)*(manualTurn?4:.18)*dt;
     // Slide along the barrier: discard only motion and rotation into the wall.
     // Keeping an outward body yaw used to turn every correction back into it.
-    r.travelYaw=wallSide*Math.min(0,wallSide*r.travelYaw);r.yaw=wallSide*Math.min(0,wallSide*r.yaw);r.yawRate=wallSide*Math.min(0,wallSide*r.yawRate);
+    if(!manualTurn){
+      r.travelYaw=wallSide*Math.min(0,wallSide*r.travelYaw);r.yaw=wallSide*Math.min(0,wallSide*r.yaw);r.yawRate=wallSide*Math.min(0,wallSide*r.yawRate);
+    }
     r.lateralV=Math.sin(r.travelYaw)*Math.max(0,r.speed);r.slipAngle=r.yaw-r.travelYaw;r.driftAssist=0;r.drift=Math.min(r.drift,.15);r.understeer=Math.min(r.understeer,.35);
   }
   // Leaving the wake removes its force, not the momentum already earned.
@@ -272,21 +373,42 @@ export function updateRace(r, input, dt, traffic=null) {
   const draftCoast=r.draft.strength>0?Math.min(undraftedMax*(1+SLIPSTREAM.topSpeed),speed-dt*.25):0;
   r.speed = clamp(r.speed, 0, Math.max(maxSpeed,draftCoast));
   r.rpm = clamp(1000 + r.speed / gearMax[r.gear] * 7000, 900, 8500);
-  r.s+=r.speed*Math.max(.12,Math.cos(r.travelYaw))/clamp(1-p.curve*r.lateral,.65,1.35)*dt;
+  r.s+=r.speed*Math.max(manualTurn?0:.12,Math.cos(r.travelYaw))/clamp(1-p.curve*r.lateral,.65,1.35)*dt;
+  if(roundTrip&&r.turnControl==='assisted'&&frameStartS<roundTrip.turnStart&&r.s>=roundTrip.turnStart)r.s=roundTrip.turnStart;
   if (r.drift > .25 && Math.abs(r.slipAngle)>.09 && r.speed > 12 && Math.abs(r.lateral) < edge-.45) { r.combo += dt * r.speed * r.drift * 7; r.driftPoints += dt * r.speed * r.drift * 7; r.bestCombo = Math.max(r.bestCombo, r.combo); } else r.combo = Math.max(0, r.combo - dt * 180);
-  const lap=Math.min(r.laps-1,Math.floor(r.s/r.track.length)),lapS=r.s-lap*r.track.length;
-  const checkpoint = 4*lap+(r.track.sectionEnds?r.track.sectionEnds.slice(0,-1).filter(s=>lapS>=s).length:Math.min(3,Math.floor(lapS/(r.track.length/4))));
-  if (checkpoint > r.checkpoints) { r.timeLeft += 14; r.checkpoints = checkpoint; }
   updateCornerSkill(r,dt,p.curve,grip);
   updateFocus(r,dt,p.curve,baseGrip);
+  }
+  if(roundTrip){
+    stabilizeDuel(r);
+    const splitAt=gate=>r.elapsed-dt*(1-clamp((gate-frameStartS)/Math.max(.00001,r.s-frameStartS),0,1));
+    if(r.turnSplit==null&&r.s>=roundTrip.turnStart)r.turnSplit=splitAt(roundTrip.turnStart);
+    if(r.turnExitSplit==null&&r.s>=roundTrip.returnStart)r.turnExitSplit=splitAt(roundTrip.returnStart);
+  }
+  const lap=Math.min(r.laps-1,Math.floor(r.s/r.track.length)),lapS=r.s-lap*r.track.length;
+  const checkpoint=4*lap+(r.track.sectionEnds?r.track.sectionEnds.slice(0,-1).filter(s=>lapS>=s).length:Math.min(3,Math.floor(lapS/(r.track.length/4))));
+  if(checkpoint>r.checkpoints){r.timeLeft+=14;r.checkpoints=checkpoint;}
   r.blindAward=Math.max(0,r.blindAward-dt);
   if(duel){
     const previousGap=r.rivalS-r.s;
     const opponentStartS=r.opponent.s;
     const sensedPlayer={...beforePlayer,lateralV:Math.sin(beforePlayer.travelYaw)*beforePlayer.speed,rival:r.rival,boss:r.boss,night:r.night,headlights:r.headlights,rematch:r.rematch};
-    updateRace(r.opponent,rivalDriverInput(sensedPlayer,r.opponent,dt),dt,[beforePlayer]);
-    resolveVehicleContact(r,r.opponent,beforePlayer,beforeOpponent);
-    const o=r.opponent;r.rivalS=o.s;r.rivalSpeed=o.speed;r.rivalLateral=o.lateral;r.rivalYaw=o.yaw;r.rivalBraking=o.braking;r.rivalSteer=o.steer;r.rivalFinished=o.finished;r.rivalFinishFraction=o.s>=r.track.length?clamp((r.track.length-opponentStartS)/Math.max(.00001,o.s-opponentStartS),0,1):1;r.rivalDrift=o.drift;r.rivalSlip=o.slipAngle;updateBossState(r,dt,sample(o.track,o.s).curve);
+    const o=r.opponent,opponentTurning=turningAround(o);
+    const sameLeg=!roundTrip||turning===opponentTurning&&(frameStartS<roundTrip.turnStart)===(o.s<roundTrip.turnStart);
+    const approaching=!sameLeg&&!turning&&!opponentTurning&&roundTrip?
+      roundTrip.returnStart+roundTrip.turnStart-frameStartS-o.s:Infinity;
+    const observed=sameLeg?sensedPlayer:{...sensedPlayer,s:o.s-200,finished:true,
+      oncoming:clamp(1-Math.abs(approaching)/75,0,1)};
+    const canContact=sameLeg&&!assisted&&!assistedTurn(o);
+    updateRace(o,assistedTurn(o)?{}:rivalDriverInput(observed,o,dt),dt,canContact?[beforePlayer]:[]);
+    if(canContact&&turningAround(r)===turningAround(o)&&!assistedTurn(r)&&!assistedTurn(o)){
+      const contact=resolveVehicleContact(r,o,beforePlayer,beforeOpponent);
+      if(contact&&roundTrip){stabilizeDuel(r);stabilizeDuel(o);}
+    }
+    r.rivalS=o.s;r.rivalSpeed=o.speed;r.rivalLateral=o.lateral;r.rivalYaw=o.yaw;r.rivalBraking=o.braking;r.rivalSteer=o.steer;r.rivalFinished=o.finished;r.rivalTurnSplit=o.turnSplit;
+    if(roundTrip)r.rivalTurnExitSplit=o.turnExitSplit;
+    r.rivalFinishFraction=o.s>=r.finishDistance?clamp((r.finishDistance-opponentStartS)/Math.max(.00001,o.s-opponentStartS),0,1):1;
+    r.rivalDrift=o.drift;r.rivalSlip=o.slipAngle;updateBossState(r,dt,sample(o.track,o.s).curve);
     if(r.night&&!r.headlights&&r.speed>18&&previousGap>4.5&&previousGap<45&&r.collision===0){r.blindTime+=dt;if(r.blindTime>1)r.blindArmed=true;}
     else r.blindTime=Math.max(0,r.blindTime-dt*2);
     if(r.blindArmed&&!r.headlights&&r.night&&r.s>r.rivalS+6&&r.collision===0){r.blindPasses++;r.blindAward=2.5;r.skill.points+=600;r.blindArmed=false;}
@@ -297,7 +419,8 @@ export function updateRace(r, input, dt, traffic=null) {
     r.finished=true;
     const crossed=r.s>=r.finishDistance;
     const fraction=crossed?clamp((r.finishDistance-frameStartS)/Math.max(.00001,r.s-frameStartS),0,1):1;
-    if(crossed&&(r.eventKind||r.laps>1))r.elapsed-=dt*(1-fraction);
+    if(crossed&&(r.eventKind||r.laps>1||roundTrip))r.elapsed-=dt*(1-fraction);
+    else if(duel&&roundTrip&&r.rivalFinished)r.elapsed-=dt*(1-r.rivalFinishFraction);
     r.won=crossed&&(r.eventKind==='trial'?r.elapsed<=r.targetTime:r.eventKind==='grid'?r.place===1:!duel||!r.rivalFinished||fraction<r.rivalFinishFraction);
   }
 }

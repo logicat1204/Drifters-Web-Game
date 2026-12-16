@@ -471,6 +471,8 @@ body #touch-controls{display:block;position:absolute;inset:0;pointer-events:none
 #race .driver-card>b{max-width:76px;overflow-wrap:anywhere;font:700 11px/1.15 var(--sans);color:#f2f4f4}
 #race .driver-card>span{max-width:76px;overflow-wrap:anywhere;font:600 9px/1.1 var(--mono);color:#d3dfed}
 #race .driver-card .driver-avatar{padding:4px;box-sizing:border-box;aspect-ratio:1;width:59px;position:relative;display:grid;place-items:center;border-radius:11px;background:#294150;border:1px solid #e9f2f889;font:700 15px var(--mono);color:#e0ecf4}
+#race :is(.driver-self,.driver-card.rival){width:88.5px}
+#race :is(.driver-self,.driver-card.rival)>.driver-avatar{width:88.5px}
 #race .driver-avatar img{display:block;position:absolute;inset:4px;width:calc(100% - 8px);height:calc(100% - 8px);border-radius:7px;object-fit:cover;object-position:center 22%}
 #race .driver-avatar img.hidden{display:none}
 #race .driver-avatar img:not(.hidden)+span{visibility:hidden}
@@ -504,6 +506,8 @@ body #touch-controls{display:block;position:absolute;inset:0;pointer-events:none
   #race .driver-card,#race .driver-card>b,#race .driver-card>span{width:63px;max-width:63px}
   #race .driver-card>b{font-size:9px}
   #race .driver-card .driver-avatar{width:43px}
+  #race :is(.driver-self,.driver-card.rival){width:64.5px;max-width:64.5px}
+  #race :is(.driver-self,.driver-card.rival)>.driver-avatar{width:64.5px}
   #race #rival-cards{display:grid;justify-items:end}
   #race #additional-rivals{display:grid;justify-items:end}
 }
@@ -703,10 +707,16 @@ body :is(input[type=checkbox],input[type=radio],input[type=range]):focus-visible
 #brief-course{font:900 italic clamp(26px,3.3vw,46px)/.98 var(--sans);letter-spacing:-1.6px;overflow-wrap:anywhere}
 .route-direction{display:flex;align-items:center;gap:8px;color:#b9cee1;font:600 11px var(--mono);letter-spacing:1px}
 .route-direction select{color:#fff;background:#1c3042;border:1px solid #526b80;border-left:3px solid #ff6556;font:700 13px var(--sans);padding:4px 8px}
+@media(min-width:761px){.play-cards{grid-template-columns:repeat(4,minmax(0,1fr));max-width:1180px}.play-card{padding-inline:clamp(14px,2vw,28px)}}
+#round-trip-phase{position:absolute;top:23%;left:50%;transform:translateX(-50%);padding:8px 14px;background:#101722e8;border:1px solid #a37742;color:#ffce87;font:700 14px var(--mono);pointer-events:none}
+#round-trip-split:not([hidden]){display:grid;justify-items:center;gap:6px}
+#round-trip-split{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);padding:12px clamp(16px,4vw,34px);background:#101722e8;border-block:1px solid #a37742;color:#fff2d7;text-align:center;pointer-events:none}
+#round-trip-split small,#round-trip-split span{color:#ffce87;font:700 12px var(--mono);text-transform:uppercase}
+#round-trip-split strong{font:700 clamp(28px,6vw,58px)/1.05 var(--mono);white-space:nowrap}
 .campaign-return{display:inline-flex;align-items:center;gap:10px;margin:8px 0 16px}
 .campaign-return span{font-size:20px;line-height:1}
 #resume-countdown{z-index:8;color:#e2efff;pointer-events:none}
-#resume-countdown[hidden],#race:has(#resume-countdown:not([hidden])) #countdown{display:none}
+#resume-countdown[hidden],#race:has(#resume-countdown:not([hidden])) :is(#countdown,#round-trip-split){display:none}
 @media(max-width:820px){.race-panel .panel-heading .setup-keys{display:none}}
 @media(max-width:540px){.race-panel .panel-heading .panel-count{display:none}.route-direction{font-size:0;gap:0}.route-direction select{font-size:11px}}
 #brief-map{position:relative;flex:1;min-height:148px}
@@ -723,6 +733,8 @@ body :is(input[type=checkbox],input[type=radio],input[type=range]):focus-visible
 .brief-choices{justify-content:center;gap:14px}
 #brief-conditions:empty{display:none}
 #brief-conditions{padding:12px 0;border-block:1px solid #354657;text-transform:uppercase}
+#brief-conditions>strong,#brief-conditions>span{display:block}
+#brief-conditions>strong+span{margin-top:5px;color:#afc3d7;font-size:.88em}
 #brief-rows{display:grid;gap:8px}
 #brief-rows>div{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:stretch;min-height:63px;background:#192636;border:1px solid #3b4b5d}
 #brief-rows>div.adjusting{border-color:#9dbada;background:#243a50;box-shadow:inset 3px 0 #ff6556}

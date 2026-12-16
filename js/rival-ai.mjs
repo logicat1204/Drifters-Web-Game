@@ -144,15 +144,18 @@ export function planRivalTraffic(r,o,dt,normalLine,target,{sample,clamp}){
 export function driveRival(r,o,dt,{sample,lateralGrip,steeringAngle,steeringAlignment,clamp}){
   o.aiDriver??=createAIDriver(r.rival);
   const driver=o.aiDriver,styleName=driver.style,style=AI_STYLES[styleName],level=AI_LEVELS[driver.level],v=o.speed,p=sample(o.track,o.s);
-  const boost=driver.counter,timed=Number.isFinite(r.rival.targetPaceFactor);
+  const legPace=r.rival.targetLegPace;
+  const configuredPace=legPace&&o.track.roundTrip?legPace[o.s>=o.track.roundTrip.returnStart?1:0]:r.rival.targetPaceFactor;
+  const boost=driver.counter,timed=Number.isFinite(configuredPace);
   if(!driver.route||driver.routeBoost!==boost){
     const car=boost?{...o.car,max:o.car.max*boost.topSpeed,accel:o.car.accel*boost.acceleration,grip:o.car.grip*boost.grip,brakePower:(o.car.brakePower||1)*boost.braking}:o.car;
     driver.route=rivalRoute(o.track,car,timed?{style:styleName,level:5}:r.rival,o.wet);driver.routeBoost=boost;
   }
   const route=driver.route,ref=routeSample(route,o.s),draft=draftSpeedMultiplier(o);
-  const paceLimit=timed?r.rival.targetPaceFactor:paceFor(o.track,r.rival,o.wet)*(r.rival.gridPace||1);
+  const paceLimit=timed?configuredPace:paceFor(o.track,r.rival,o.wet)*(r.rival.gridPace||1);
   const routeSpeed=ref.speed*paceLimit;
-  const plan=planRivalTraffic(r,o,dt,ref.line,routeSpeed*(ref.phase==='straight'?draft:1),{sample,clamp});
+  const lane=ref.line+(2.6-ref.line)*(r.oncoming||0);
+  const plan=planRivalTraffic(r,o,dt,lane,routeSpeed*(ref.phase==='straight'?draft:1),{sample,clamp});
   const grip=lateralGrip(o.car,o.wet)*(boost?.grip||1),followingRoute=!plan.maneuver;
   let target=plan.target;
   // A pass uses a parallel lane rather than the optimal line. Reserve real
@@ -204,5 +207,5 @@ export function driveRival(r,o,dt,{sample,lateralGrip,steeringAngle,steeringAlig
   const travelRate=previewRate+(desiredTravel-o.travelYaw)*(level.response+.35);
   const desiredBody=o.travelYaw+travelRate/alignment+(driver?.slip||0);
   const bodyRate=previewRate+(desiredBody-o.yaw)*9+driver.slipRate*.75,wheelbase=o.car.wheelbase??(o.car.id==='r32'?2.62:o.car.id==='rx7'?2.43:2.4);
-  return {steer:-clamp(Math.atan(bodyRate*wheelbase/Math.max(2,v))/steeringAngle(v),-1,1),throttle,brake,handbrake:false};
+  return {steer:-clamp(Math.atan(bodyRate*wheelbase/Math.max(2,v))/steeringAngle(v,o),-1,1),throttle,brake,handbrake:false};
 }

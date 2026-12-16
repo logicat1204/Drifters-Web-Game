@@ -90,6 +90,7 @@
       <div class="play-cards">
         <button class="play-card" data-play-mode="campaign"><span>01 / HISTORIA</span><svg viewBox="0 0 120 100" aria-hidden="true"><path d="m10 82 31-53 17 25 17-40 35 68M41 29l8 22-8 9M64 82l10-22 8 10-5 12M20 90h80"/><path d="m56 92 4-16 5-8 3-15"/></svg><h2>Campaña</h2><small>CONSTRUYE TU LEYENDA <b>↗</b></small></button>
         <button class="play-card" data-play-mode="time"><span>02 / CONTRARRELOJ</span><svg viewBox="0 0 120 100" aria-hidden="true"><circle cx="64" cy="38" r="26"/><path d="M64 19v19l13 9M55 5h18M64 5v7M86 15l6-6M16 77l7-16h47l13 16v12H16ZM25 61l8-14h28l9 14M24 78h10m33 0h9"/><circle cx="30" cy="91" r="5"/><circle cx="70" cy="91" r="5"/><path d="M3 67h9M1 79h10"/></svg><h2>Time Attack</h2><small>DOMINA CADA MILÉSIMA <b>↗</b></small></button>
+        <button class="play-card" data-play-mode="round-trip"><span>DUELO / AKINA</span><svg viewBox="0 0 120 100" aria-hidden="true"><path d="M24 75V38a36 30 0 0 1 72 0v37M80 61l16 16 16-16M14 86h20M84 86h24"/></svg><h2>Duelo ida y vuelta</h2><small>UNA SOLA CARRERA <b>↗</b></small></button>
         <button class="play-card" data-play-mode="online"><span>03 / MULTIJUGADOR</span><svg viewBox="0 0 120 100" aria-hidden="true"><circle cx="60" cy="38" r="28"/><ellipse cx="60" cy="38" rx="12" ry="28"/><path d="M32 38h56M38 21h44M38 55h44M10 82l7-13h29l8 13v10H10ZM21 69l5-9h14l6 9M65 82l8-13h29l8 13v10H65ZM77 69l5-9h14l6 9"/></svg><h2>Juego Online</h2><small>LA MONTAÑA SE COMPARTE <b>↗</b></small></button>
       </div><p class="play-hint">ELIGE UNA TARJETA PARA CONOCER EL MODO Y ENTRAR.</p>
     </section>
@@ -226,6 +227,8 @@
       </div>
       <div id="race-intro" class="race-intro hidden" aria-hidden="true"><div><h2 id="race-intro-title"></h2><p id="race-intro-conditions"></p><div id="race-intro-roster"></div></div></div>
       <div id="countdown" class="countdown"></div>
+      <div id="round-trip-phase" hidden></div>
+      <div id="round-trip-split" role="status" hidden><small id="round-trip-split-label"></small><strong id="round-trip-split-time"></strong><span id="round-trip-split-gap" hidden></span></div>
       <div id="resume-countdown" class="countdown" role="status" aria-label="Reanudando carrera" hidden></div>
       <div id="drift-display" class="drift-display hidden"><small>CONTROLLED SLIDE</small><b>DRIFT <span id="drift-score">000</span></b></div>
       <div id="online-standings" class="online-standings hidden" aria-label="Posiciones online"></div>

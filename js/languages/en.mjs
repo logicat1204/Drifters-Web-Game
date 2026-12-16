@@ -49,6 +49,37 @@ Tiempo objetivo|Target time
 Preparar carrera|Race setup
 Canción predeterminada|Default track
 Hora del día|Time of day
+Duelo ida y vuelta|Out-and-back duel
+Gira en el extremo y regresa a la salida. El primero en cruzar la meta gana.|Turn around at the far end and race back. First across the line wins.
+Un semáforo. Giro asistido. Meta en el punto de salida.|One start. Assisted turnaround. Finish at the starting line.
+DUELO / AKINA|DUEL / AKINA
+UNA SOLA CARRERA|ONE CONTINUOUS RACE
+Bajada → Subida|Downhill → Uphill
+Subida → Bajada|Uphill → Downhill
+Giro asistido|Assisted turnaround
+Giro manual|Manual turnaround
+Giro|Turnaround
+Asistido|Assisted
+Tú frenas y diriges el coche. Sigue la línea amarilla al girar.|Brake and steer the car yourself. Follow the yellow line through the turn.
+El juego frena y gira por ti. El cronómetro sigue corriendo.|The game brakes and turns for you. The clock keeps running.
+Frena para girar|Brake for the turnaround
+Salida del giro|Turnaround exit
+Un semáforo. Meta en el punto de salida.|One start. Finish at the starting line.
+Punto de giro|Turnaround
+Parcial de subida|Uphill split
+Parcial de bajada|Downhill split
+Ida y vuelta|Out and back
+Contrarreloj|Time Trial
+Duelo|Duel
+Circuito · Normal|Circuit · Forward
+1 vuelta|1 lap
+2 vueltas|2 laps
+Vuelta|Lap
+Ida|Outbound
+Regreso|Return
+Ganaste el duelo.|You won the duel.
+El rival cruzó primero la meta.|Your rival crossed the line first.
+Se agotó el tiempo del duelo.|The duel ran out of time.
 Volver a regiones|Back to regions
 Reanudando carrera|Resuming race
 CAMPAÑA / TIME TRIAL|CAMPAIGN / TIME TRIAL

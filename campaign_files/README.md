@@ -19,7 +19,24 @@ Edita `rival.json` junto a los recursos del duelo. Para una carrera múltiple, c
 }
 ```
 
-El tiempo se expresa en segundos, con decimales opcionales. Por ejemplo, 3:20 equivale a 200. El reloj empieza cuando termina la cuenta regresiva y, en una parrilla, la marca cubre todas las vueltas. El objetivo representa una carrera en pista libre. Los adelantamientos, contactos y habilidades especiales influyen en el resultado real. La IA usa los límites de su estilo y los ajusta por clima. Si está fuera del rango alcanzable, usa el ritmo simulado más cercano que encontró y lo indica al iniciar el evento.
+El tiempo se expresa en segundos, con decimales opcionales. Por ejemplo, 3:20 equivale a 200. El reloj empieza cuando termina la cuenta regresiva. Un valor numérico por temporada indica el tiempo total del evento. En Usui, ese valor cubre las dos vueltas del Time Trial y del duelo contra Mako. En una ida y vuelta, cubre ambos tramos y el giro asistido.
+
+Para ajustar la subida y la bajada de un rival por separado, usa un objeto dentro de la temporada que quieras editar. Puedes combinar números y objetos para temporadas distintas en el mismo archivo.
+
+```json
+{
+  "style": "Balance",
+  "targetTimeSec": {
+    "dry": { "downhill": 143, "uphill": 148 },
+    "rain": 299,
+    "ngplus": 290
+  }
+}
+```
+
+En una ida y vuelta, `downhill` y `uphill` miden cada tramo por separado. El juego añade el tiempo del giro al total. Cada valor va de 15 a 800 segundos y la suma puede llegar a 800 segundos. Para un duelo de un solo sentido, basta con poner la clave correspondiente. En los circuitos, conserva un número por temporada. La ficha de carrera muestra el sentido y el orden de los tramos.
+
+Las claves `dry`, `rain` y `ngplus` corresponden a las temporadas de campaña. La IA calibra su ritmo sobre el recorrido real del evento, con el sentido, clima y vueltas de la temporada. El objetivo representa una carrera en pista libre. Los adelantamientos, contactos y habilidades especiales influyen en el resultado real. Si el objetivo queda fuera del rango alcanzable, la IA usa el ritmo simulado más cercano.
 
 Para cambiar la marca de clasificación, edita `<capítulo>/trial-<capítulo>/trial.json`. Usa la misma estructura `targetTimeSec` y las mismas claves de temporada. Los valores admitidos van de 15 a 800 segundos. Un tiempo omitido o `null` recupera el comportamiento anterior para esa temporada.
 

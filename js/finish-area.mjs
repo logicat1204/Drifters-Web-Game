@@ -11,7 +11,7 @@ const destinations={
  atami:['coast',1,5],tsubaki:['coast',-1,-5],enna:['court',-1,1]
 };
 
-export function planFinishArea(track){
+export function planFinishArea(track,{turnaround=false}={}){
  if(track.closed)return null;
  const index=track.renderSegments??Math.min(track.points.length-1,Math.ceil(track.length/track.step));
  const origin=track.points[index],c=Math.cos(origin.heading),s=Math.sin(origin.heading);
@@ -23,12 +23,12 @@ export function planFinishArea(track){
   const dx=x-origin.x,dz=z-origin.z,u=dx*c-dz*s,v=dx*s+dz*c;
   return u>=-right-r&&u<=left+r&&v>=-r&&v<=depth+r;
  }
- return {index,origin,point,contains,kind,side,offset,left,right,depth,compact:depth<74};
+ return {index,origin,point,contains,kind,side,offset,left,right,depth,compact:depth<74,turnaround};
 }
 
 // Static geometry only. No extra driveable segments, colliders or per-frame work.
 export function buildFinishArea(g,env,layer,roadPoint){
- const {origin,point:p,kind,side,offset,left,right,depth,compact}=env.arrival;
+ const {origin,point:p,kind,side,offset,left,right,depth,compact,turnaround}=env.arrival;
  const court=kind==='court',coast=kind==='coast',town=kind==='town',lookout=kind==='lookout';
  const junction=court?8:compact?19:26,front=court?18:junction+12;
  const pi=Math.PI,paint='#e3e0cc',steel='#576574',stone='#999a92',timber='#614336';
@@ -71,14 +71,41 @@ export function buildFinishArea(g,env,layer,roadPoint){
   start===0&&b===5.3?roadPoint(origin,b):p(b,0,start),
   tile,[[0,0],[0,(end-start)/5],[(b-a)/4,(end-start)/5],[(b-a)/4,0]],tint);
  const asphalt=[1.22,1.22,1.22,-.21];
+ if(turnaround){
+  const parkSide=left>=right?1:-1;
+  base(-5.3,5.3,0,depth,T.asphalt,asphalt);
+  base(-right,-5.3,0,depth,T.asphalt,asphalt);
+  base(5.3,left,0,depth,T.asphalt,asphalt);
+  retainingWalls();
+  rect(0,depth-.6,Math.min(14,left+right-2),.18,.032,paint);
+  for(let k=0;k<4;k++){
+   const z=3+k*3.3;
+   rect(parkSide*14,z,5.3,.1,.028,paint);
+   if(k%2===0)model('car_parked_'+(k===0?'white':'blue'),parkSide*14,z+1.6,pi/2);
+  }
+  lamp(parkSide*10,8);
+  lamp(parkSide*10,19);
+  sign(parkSide*10,3,3,2.5,A.arrival_signs,1);
+  model('person_marshal',parkSide*10,6);
+  model(court?'ramen_shop':'house_japanese_b',parkSide*19,depth<30?17:25);
+  if(!compact){
+   planting(parkSide*25,5,7,6);
+   tree(parkSide*25,5);
+   model('guardrail_segment',0,depth-.5);
+  }
+  return;
+ }
  base(-5.3,5.3,0,junction,T.asphalt,asphalt);
  base(-right,-5.3,0,junction,T.asphalt,[1,1.04,1.08,0]);
  base(5.3,left,0,junction,T.asphalt,[1,1.04,1.08,0]);
  base(-right,left,junction,front-3,T.asphalt,asphalt);
  base(-right,left,front-3,depth,T.gravel,[.81,.83,.8,0]);
- for(const [a,b,c,d] of [[-right,0,-5.3,0],[5.3,0,left,0],[left,0,left,depth],[left,depth,-right,depth],[-right,depth,-right,0]]){
+ retainingWalls();
+ function retainingWalls(){
   const bottom=(x,z)=>{const [u,y,v]=p(x,0,z);return [u,Math.min(y-1,env.ground.heightAt(u,v)-4),v];};
-  g.surface(p(a,0,b),p(c,0,d),bottom(c,d),bottom(a,b),T.concrete_wall,[[0,4],[10,4],[10,0],[0,0]]);
+  for(const [a,b,c,d] of [[-right,0,-5.3,0],[5.3,0,left,0],[left,0,left,depth],[left,depth,-right,depth],[-right,depth,-right,0]]){
+   g.surface(p(a,0,b),p(c,0,d),bottom(c,d),bottom(a,b),T.concrete_wall,[[0,4],[10,4],[10,0],[0,0]]);
+  }
  }
  for(const s of [-1,1]){
   rect(s*4.84,junction/2,.15,junction,.028,paint);

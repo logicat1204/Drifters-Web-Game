@@ -1,8 +1,8 @@
 {
   "style": "Grip",
   "targetTimeSec": {
-    "dry": 180,
-    "rain": 200,
-    "ngplus": 185
+    "dry": 182,
+    "rain": 202,
+    "ngplus": 187
   }
 }

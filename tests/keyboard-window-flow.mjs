@@ -194,6 +194,16 @@ try{
  await press('F11');await checkWindow(true);await screen('race');
  await press('Escape');await screen('paused');await press('End');await expectFocus('#pause-panel [data-action=quit]');
  await press('Enter');await screen('menu');await checkWindow(true);
+ await page.locator('#main-menu-actions [data-action=play]').click();
+ await page.locator('[data-play-mode=round-trip]').click();
+ await page.locator('#mode-enter').click();
+ await page.locator('#race-brief[open]').waitFor();
+ assert.match(await page.locator('#brief-entry').textContent(),/REN/);
+ await press('Enter');await screen('race');
+ assert.match(await page.locator('#race-mode-label').textContent(),/Duelo ida y vuelta/);
+ assert.match(await page.locator('#track-hud-name').textContent(),/AKINA · Bajada → Subida/);
+ await press('Escape');await screen('paused');
+ await page.locator('#pause-panel [data-action=quit]').click();await screen('menu');
  await page.locator('#main-menu [data-action=fullscreen]').click();await checkWindow(false);
  await page.locator('#main-menu-actions [data-action=exit]').click();
  await press('Enter');await screen('title');await press('Enter');await screen('menu');await checkWindow(true);

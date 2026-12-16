@@ -19,7 +19,7 @@ export function driverInput(r,{brake=true,attack=true,gripUse=attack?.80:.62,avo
   const desiredBody=r.travelYaw+travelRate/alignment;
   const bodyRate=roadRate+(desiredBody-r.yaw)*9;
   const wheelbase=r.car.id==='r32'?2.62:r.car.id==='rx7'?2.43:2.4;
-  const steer=-clamp(Math.atan(bodyRate*wheelbase/Math.max(v,2))/steeringAngle(v),-1,1);
+  const steer=-clamp(Math.atan(bodyRate*wheelbase/Math.max(v,2))/steeringAngle(v,r),-1,1);
   return {steer,throttle,brake:braking,handbrake};
 }
 export function referenceDrive(cfg,{car=CARS[0],difficulty='normal',attack=true,brake=true,mode='battle',wet=false}={}){

@@ -14,8 +14,11 @@ import {fileURLToPath} from 'node:url';
 import {MediaLibrary} from './media.mjs';
 import {CAMPAIGN_CHAPTERS,CAMPAIGN_STAGES,CAMPAIGN_SEASONS,seasonStageId} from '../js/campaign.mjs';
 import {campaignEvents,CAMPAIGN_CHESTS} from '../js/campaign-events.mjs';
+import {campaignRaceOptions} from '../js/campaign-formats.mjs';
+import {calibrationTrack} from './rival-calibration.mjs';
+import {ROUND_TRIP_START} from '../js/round-trip.mjs';
 import {EXPANSION_TRACKS,COURSE_REFERENCE_ROOT} from '../js/expansion-courses.mjs';
-import {ALL_CARS,ALL_TRACKS} from '../js/sim.mjs';
+import {ALL_CARS,ALL_TRACKS,raceFinishDistance} from '../js/sim.mjs';
 import {CAMPAIGN_WORLDS} from '../js/campaign-worlds.mjs';
 import {FOCUS_TYPES} from '../js/focus.mjs';
 import {mfGhostDealerOpen,shopCars} from './shop-cars.mjs';
@@ -178,8 +181,10 @@ export class Accounts {
             media.portrait=customPortrait||media.portrait;
             media.driverPortrait=customPortrait||supplied||campaignMedia.stages[base]?.portrait||campaignMedia.stages[related]?.portrait||null;
             const carInfo=driver=>ALL_CARS.find(c=>c.id===driver.car);
-            return {...(stage.kind==='duel'?this.runs.targets.rival(stage):stage),media,carInfo:carInfo(stage),
-              ...(stage.kind==='trial'?{targetTime:this.runs.targets.trial(stage,ALL_TRACKS.find(t=>t.id===stage.track).length)}:{}),
+            const format=campaignRaceOptions(stage),route=calibrationTrack(ALL_TRACKS.find(t=>t.id===stage.track),format);
+            const finish=raceFinishDistance(route,format.laps),distanceMeters=finish-(format.roundTrip?ROUND_TRIP_START:0);
+            return {...(stage.kind==='duel'?this.runs.targets.rival(stage):stage),media,carInfo:carInfo(stage),distanceMeters,closed:!!route.closed,
+              ...(stage.kind==='trial'?{targetTime:this.runs.targets.trial(stage,finish)}:{}),
               ...(stage.kind==='grid'?{rivals:stage.rivals.map(driver=>({...this.runs.targets.rival(stage,driver),carInfo:carInfo(driver),portrait:media.portraits[driver.id]||campaignMedia.stages[driver.id]?.portrait}))}:{})};
           }));
           const stories=await Promise.all(CAMPAIGN_WORLDS.map(async world=>[world.id,await this.media.chapterMedia({

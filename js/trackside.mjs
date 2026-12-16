@@ -160,8 +160,9 @@ export function dressRoad(track,g,env,point,strip,a,b,i,zone,inside){
   strip(back,a,-13,13,0,'#454850');
   for(const side of sides)strip(back,a,side*4.78,side*4.9,.02,'#d0d2bb');
  }
- if(i===Math.round(36/track.step)||i===finish-1){
-  const start=i===Math.round(36/track.step);
+ const startIndex=Math.round((track.roundTripScenery?12:36)/track.step);
+ if(i===startIndex||!track.roundTripScenery&&i===finish-1){
+  const start=i===startIndex;
   env.emit(start?'race_start_gate':'race_finish_gate',point(a,0,-.32),a.heading+pi,[1.29,1.15,1]);
   const panel=(x,y)=>[a.x+x*Math.cos(a.heading)-.38*Math.sin(a.heading),a.y+y,a.z-x*Math.sin(a.heading)-.38*Math.cos(a.heading)];
   const y=start?5.68:5.8,h=start?1.79:1.34,w=start?6.18:4.4;

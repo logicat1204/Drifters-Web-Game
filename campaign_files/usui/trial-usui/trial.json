@@ -1,7 +1,7 @@
 {
   "targetTimeSec": {
-    "dry": 125,
-    "rain": 140,
-    "ngplus": 113
+    "dry": 250,
+    "rain": 280,
+    "ngplus": 230
   }
 }

@@ -235,15 +235,15 @@
   },
   {
     "campaign": "enna",
-    "level": "tachi-enna",
-    "rival": "Tomoyuki Tachi",
-    "path": "campaign_files/enna/tachi-enna"
-  },
-  {
-    "campaign": "enna",
     "level": "keisuke-enna",
     "rival": "Keisuke Takahashi · Project D",
     "path": "campaign_files/enna/keisuke-enna"
+  },
+  {
+    "campaign": "enna",
+    "level": "tachi-enna",
+    "rival": "Tomoyuki Tachi",
+    "path": "campaign_files/enna/tachi-enna"
   },
   {
     "campaign": "sadamine",

@@ -1,5 +1,6 @@
 import {t} from './i18n.js';
 import {campaignConditions} from './campaign.mjs';
+import {campaignDirectionLabel,campaignRaceOptions} from './campaign-formats.mjs';
 
 const $=id=>document.getElementById(id);
 function text(tag,value){
@@ -11,22 +12,31 @@ const cycle=(n,delta,count)=>(n+delta+count)%count;
 
 // Keep changes local until confirmation. The course, car and campaign rules
 // are still validated by the existing race launch path.
-export function openRaceBrief({track,map,car,stage,songs,current,launch,elevationChange=0}){
+export function openRaceBrief({track,map,car,stage,songs,current,launch,elevationChange=0,duel=null}){
   const dialog=$('race-brief'),go=$('brief-go'),rows=$('brief-rows');
   if(dialog.open)return;
   $('brief-adjust').hidden=!!stage;
-  $('brief-mode').textContent=stage?t('CAMPAÑA')+'   /   '+t(stage.name):'TIME ATTACK';
+  const eventType=stage&&({trial:'Contrarreloj',duel:'Duelo',grid:'Carrera múltiple'})[stage.kind];
+  $('brief-mode').textContent=duel?t('Duelo ida y vuelta'):stage?t('CAMPAÑA')+' / '+t(eventType):'TIME ATTACK';
   $('brief-course').textContent=track.name;
   $('brief-car').textContent=car.brand+' '+car.code+' · '+car.name;
-  const distanceLabel=(track.length/1000).toFixed(2)+' KM',distanceBadge=text('span',distanceLabel);
+  const distanceLabel=((duel?.distance||stage?.distanceMeters||track.length)/1000).toFixed(2)+' KM',distanceBadge=text('span',distanceLabel);
   $('brief-map').replaceChildren(map.cloneNode(true),distanceBadge);
   const entry=$('brief-entry'),conditions=$('brief-conditions');
   entry.replaceChildren();conditions.replaceChildren();rows.replaceChildren();
   if(stage){
     const {night,wet,fog}=campaignConditions(stage);
-    conditions.textContent=[t(night?'Noche':'Día'),t(wet?'Lluvia':'Asfalto seco'),fog&&t('Niebla')].filter(Boolean).join('  /  ');
+    const direction=t(campaignDirectionLabel(stage,stage.closed));
+    const route=t(campaignRaceOptions(stage).roundTrip?'Ida y vuelta':eventType);
+    const laps=stage.closed?t(stage.laps===2?'2 vueltas':'1 vuelta'):'';
+    const format=[route,direction,laps].filter(Boolean).join(' · ');
+    const weather=[t(night?'Noche':'Día'),t(wet?'Lluvia':'Asfalto seco'),fog&&t('Niebla')].filter(Boolean).join(' · ');
+    conditions.replaceChildren(text('strong',format),text('span',weather));
   }
-  if(stage?.kind==='duel'){
+  if(duel){
+    entry.append(text('small',t('Rival')),text('strong',duel.rival.name+' · '+duel.rival.code));
+    conditions.textContent=t('Un semáforo. Meta en el punto de salida.');
+  }else if(stage?.kind==='duel'){
     const photo=document.createElement('img');
     photo.src=stage.media.driverPortrait||stage.media.portrait;photo.alt='';
     const info=document.createElement('div');
@@ -71,6 +81,9 @@ export function openRaceBrief({track,map,car,stage,songs,current,launch,elevatio
         value.textContent=selected.name;
         value.title=selected.name;
         if(title==='Sentido')orient(field.index===1);
+        if(title==='Giro')conditions.textContent=t(field.index===1?
+          'Tú frenas y diriges el coche. Sigue la línea amarilla al girar.':
+          'El juego frena y gira por ti. El cronómetro sigue corriendo.');
       }
     };
     const arrow=delta=>{
@@ -88,8 +101,11 @@ export function openRaceBrief({track,map,car,stage,songs,current,launch,elevatio
     return field;
   }
   const selectors=[];
+  const duelDirection=duel?selector('Sentido',['Bajada → Subida','Subida → Bajada'].map(name=>({name:t(name)})),duel.reverse?1:0):null;
+  const turn=duel?selector('Giro',['Asistido','Manual'].map(name=>({name:t(name)})),duel.turnControl==='manual'?1:0):null;
   if(!stage){
     for(const [id,name] of [['time-direction','Sentido'],['daytime','Hora del día'],['time-weather','Clima']]){
+      if(duel&&id==='time-direction')continue;
       const select=$(id);
       const field=selector(name,[...select.options].map(o=>({name:o.textContent})),select.selectedIndex);
       selectors.push({select,field});
@@ -110,7 +126,7 @@ export function openRaceBrief({track,map,car,stage,songs,current,launch,elevatio
       select.selectedIndex=field.index;
       select.dispatchEvent(new Event('change',{bubbles:true}));
     }
-    launch(songs[music.index]);
+    launch(songs[music.index],duelDirection?.index===1,turn?.index===1?'manual':'assisted');
   };
   dialog.onkeydown=event=>{
     if(event.ctrlKey||event.altKey||event.metaKey||event.isComposing)return;
@@ -133,7 +149,7 @@ export function openRaceBrief({track,map,car,stage,songs,current,launch,elevatio
     path.parentElement.append(dot);
   }
   path.parentElement.append(arrow);
-  orient(!stage&&selectors[0].field.index===1);
+  orient(stage?!!campaignRaceOptions(stage).reverse:(duelDirection||selectors[0].field).index===1);
   go.focus({preventScroll:true});
   dialog.scrollTop=0;
 }

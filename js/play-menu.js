@@ -1,6 +1,7 @@
 const MODES={
  campaign:{title:'Campaña',tag:'01 / CONSTRUYE TU LEYENDA',description:'Construye tu leyenda a través del mundo del automovilismo en Japón'},
  time:{title:'Time Attack',tag:'02 / CADA MILÉSIMA CUENTA',description:'Practica y mejora tus tiempos'},
+ 'round-trip':{title:'Duelo ida y vuelta',tag:'DUELO / AKINA',description:'Gira en el extremo y regresa a la salida. El primero en cruzar la meta gana.'},
  online:{title:'Juego Online',tag:'03 / LA MONTAÑA ES DE TODOS',description:'Enfrenta a rivales de todo el mundo.'}
 };
 export class PlayMenu {

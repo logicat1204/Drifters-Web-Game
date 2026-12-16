@@ -1,6 +1,8 @@
 import {drawNavigation} from './minimap.mjs';
 import {t} from './i18n.js';
 import {RACE_INTRO_SECONDS,raceIntroCamera} from './race-intro.mjs';
+import {ROUND_TRIP_TRACK,ROUND_TRIP_RIVAL,ROUND_TRIP_START,turningAround,assistedTurn,roundTripCamera} from './round-trip.mjs';
+import {campaignRaceOptions,campaignDirectionLabel} from './campaign-formats.mjs';
 import {StoryPageAudio} from './story-audio.mjs';
 import {DrivingControls} from './driving-controls.js';
 import {DrivingAudio,musicDucking} from './driving-audio.js';
@@ -12,7 +14,7 @@ import {applyBuild} from './tuning.mjs';
 import {Workshop} from './workshop.js';
 import {Collectibles} from './collectibles.js';
 import {MenuMusic} from './menu-music.js';
-import { ALL_CARS as CARS, CAR_PROFILES, ALL_TRACKS as TRACKS, RIVALS, makeTrack, createRace, updateRace, toggleHeadlights, repositionRace, clamp, recordTrack, routeDirection, reverseTrack, sample } from './sim.mjs';
+import { ALL_CARS as CARS, CAR_PROFILES, ALL_TRACKS as TRACKS, RIVALS, makeTrack, makeRaceTrack, makeRoundTripTrack, createRace, updateRace, toggleHeadlights, repositionRace, clamp, recordTrack, recordRouteName, routeDirection, sample, worldAt } from './sim.mjs';
 import { Renderer } from './renderer.js';
 import { Cockpit } from './cockpit.js';
 import { CornerEffects } from './effects.js';
@@ -304,10 +306,27 @@ function briefRace(stage=null){
   });
 }
 
-function selectCourse(index){
+function briefRoundTrip(){
+  const index=TRACKS.findIndex(course=>course.id===ROUND_TRIP_TRACK),config=TRACKS[index];
+  const reverse=settings.duelReverse===true;
+  const course=makeRoundTripTrack(config,reverse);
+  openRaceBrief({
+    track:config,map:$('track-picker').children[index].querySelector('svg'),car:ownedCar(),
+    duel:{rival:ROUND_TRIP_RIVAL,reverse,turnControl:settings.duelTurnControl,distance:course.roundTrip.finish-ROUND_TRIP_START},
+    songs:allSongs(),current:chosenSong(),
+    launch:(song,reverse,turnControl)=>{
+      settings.duelReverse=reverse;settings.duelTurnControl=turnControl;
+      save();selectSong(song);
+      void startRace({roundTrip:true});
+    }
+  });
+}
+
+function selectCourse(index,course=null){
   settings.track=clamp(index,0,TRACKS.length-1);save();
   const config=TRACKS[settings.track];
-  if(track.id!==config.id){track=makeTrack(config);renderer.setTrack(track);}
+  const selected=course||(track.id===config.id&&!track.roundTrip?track:makeTrack(config));
+  if(track!==selected){track=selected;renderer.setTrack(track);}
   const cards=[...$('track-picker').querySelectorAll('.track-card')];
   for(const [i,card] of cards.entries()){
     card.classList.toggle('active',i===settings.track);
@@ -323,7 +342,6 @@ function cycleCamera(){
   const select=$('camera');
   select.value=next;
   select.dispatchEvent(new Event('change'));
-  toast(select.selectedOptions[0].textContent);
 }
 function updateSceneLabels(){updateMenuCar();const c=ownedCar(),rival=RIVALS[track.rival];$('scene-car').textContent=`${c.year} ${c.brand} ${c.name}`;$('scene-car-sub').textContent=`${c.code} · ${c.drive} · ${c.power} CV`;$('car-brand').textContent=`${c.brand} / ${c.year}`;$('car-code').textContent=c.code;$('car-fullname').textContent=c.name;$('car-power').textContent=c.power;$('car-weight').textContent=c.weight;$('car-drive').textContent=c.drive;$('car-profile').textContent=CAR_PROFILES[c.profile].name;$('car-profile').dataset.profile=c.profile;$('car-profile-description').textContent=CAR_PROFILES[c.profile].description;$('car-stats').innerHTML=c.stats.map((v,i)=>`<div class="stat"><span>${['ACELERACIÓN','CURVAS','VELOCIDAD PUNTA'][i]}</span><div class="stat-track"><i style="width:${Math.min(100,v)}%"></i></div><b>${v}</b></div>`).join('');$('course-region').textContent=track.region+' / JAPAN';$('course-subtitle').textContent=track.subtitle;$('rival-intro-name').textContent=rival.name;$('rival-intro-car').textContent=rival.code+' · '+rival.team;}
 function ownedCar(base=CARS[settings.car]){return applyBuild(base,account?.user?.garage?.[base.id]?.build);}
@@ -337,6 +355,9 @@ function syncDirection(){
 }
 function routeTitle(course,reverse){
   return course.name+' · '+t(routeDirection(course.id,reverse));
+}
+function roundTripTitle(course,turnControl){
+  return recordRouteName(recordTrack(course.id,course.reverse,true,turnControl),t);
 }
 $('time-direction').onchange=event=>{settings.timeReverse=event.target.value==='reverse';save();};
 drawTrackCards();drawCarCards();syncDirection();updateSceneLabels();updateModeDescription();renderSongs();
@@ -377,7 +398,7 @@ document.addEventListener('click',event=>{
   if(event.target.closest('#main-menu-actions button,[data-play-mode],#mode-enter'))sound.menuCue(true);
 },true);
 function moveMenu(code){const buttons=[...$('main-menu-actions').querySelectorAll('button')],current=buttons.findIndex(b=>b.classList.contains('selected'));const index=code==='Home'?0:code==='End'?buttons.length-1:(current+(code==='ArrowUp'?-1:1)+buttons.length)%buttons.length;selectMenuButton(buttons[index]);buttons[index].focus({preventScroll:true});}
-function openRaceSetup(){currentCampaign=null;closeModal();$('setup-title').textContent='Time Attack';$('setup-eyebrow').textContent='TU MÁQUINA / EL CRONÓMETRO';$('setup-description').textContent='Practica y mejora tus tiempos. Deja tu nombre en el ranking.';$('mode').value='time';updateModeDescription();showScreen('home');}
+function openRaceSetup(){if(track.roundTrip)selectCourse(settings.track);currentCampaign=null;closeModal();$('setup-title').textContent='Time Attack';$('setup-eyebrow').textContent='TU MÁQUINA / EL CRONÓMETRO';$('setup-description').textContent='Practica y mejora tus tiempos. Deja tu nombre en el ranking.';$('mode').value='time';updateModeDescription();showScreen('home');}
 
 function enterGame(){if(screen!=='title'||document.body.classList.contains('offline-edition')&&!account?.ready)return;sound.ensure();menuMusic.startSession();if(account?.user?.onboarded&&settings.autoFullscreen)requestFullscreen(true);showScreen('menu');if(account?.offlineEdition&&!account.user){void account.desktopProfile.openProfiles();return;}if(account?.user&&!account.user.onboarded)account.open(true);else if(account?.user?.onboarded){if(invitation){$('online-code').value=invitation;invitation=null;net.selectTab('private');requestOnline();}else $('main-menu-actions').querySelector('.selected')?.focus({preventScroll:true});}}
 function leaveToTitle(){closeModal();if(net?.room)net.leave();sound.stop();sound.update(race,false);race=null;keys.clear();driving.clear();showScreen('title');$('title-enter').focus({preventScroll:true});}
@@ -487,7 +508,8 @@ function startReplay(){
   if(screen!=='results'||race?.awaitingRecord||!race?.watchReplay?.duration||progression?.comicOpen)return;
   closeModal();showScreen('replay');replayPlayer=new ReplayPlayer(race.watchReplay);
   renderer.setCar(race.car);renderer.setRival(race.rival);renderer.particles=[];
-  $('replay-course').textContent=(race.gradePhysics?routeTitle(race.track,race.track.reverse):race.track.name)+' · '+race.car.code;
+  const label=race.track.roundTrip?roundTripTitle(race.track,race.turnControl):race.gradePhysics?routeTitle(race.track,race.track.reverse):race.track.name;
+  $('replay-course').textContent=label+' · '+race.car.code;
   $('replay-seek').max=String(replayPlayer.clip.duration);
   $('replay-duration').textContent=fmtTime(Math.max(0,replayPlayer.clip.duration-3));
   $('replay-speed').value='1';$('replay-camera').textContent='CÁMARA TV';
@@ -529,42 +551,48 @@ function cycleReplayCamera(){
 }
 $('replay-seek').addEventListener('input',event=>seekReplay(event.target.value));
 $('replay-speed').addEventListener('change',event=>{if(replayPlayer)replayPlayer.rate=Number(event.target.value);});
-async function startRace(){
+async function startRace({roundTrip=false}={}){
   if(race?.awaitingRecord||!account?.require()||startRace.busy)return;if(net?.room){showScreen('online');toast('Sal de la sala online antes de iniciar una carrera individual.');return;}
   startRace.busy=true;document.body.classList.add('starting-race');$('start').disabled=true;
   captureRacePointer();
   try{
     await account.preferenceTail;
-    const stage=campaignEvent(currentCampaign),mode=stage?'campaign':'time';
-    if(stage)selectCourse(TRACKS.findIndex(t=>t.id===stage.track));
-    const reverse=!stage&&settings.timeReverse===true;
-    if(Boolean(track.reverse)!==reverse){
-      track=reverseTrack(track);
+    const stage=roundTrip?null:campaignEvent(currentCampaign);
+    if(roundTrip)currentCampaign=null;
+    const mode=roundTrip?'round-trip':stage?'campaign':'time';
+    const format=campaignRaceOptions(stage);
+    const reverse=stage?!!format.reverse:(roundTrip?settings.duelReverse:settings.timeReverse)===true;
+    if(stage){
+      const index=TRACKS.findIndex(t=>t.id===stage.track);
+      const sameRoute=track.id===stage.track&&!!track.reverse===reverse&&!!track.roundTrip===!!format.roundTrip;
+      selectCourse(index,sameRoute?track:makeRaceTrack(TRACKS[index],format));
+    }else if(roundTrip){
+      track=makeRoundTripTrack(TRACKS.find(t=>t.id===ROUND_TRIP_TRACK),reverse);
       renderer.setTrack(track);
+    }else if(track.roundTrip||!!track.reverse!==reverse){
+      const index=settings.track;
+      selectCourse(index,makeRaceTrack(TRACKS[index],{reverse}));
     }
     const transmissionMode=driving.choice,car=CARS[settings.car],course=track;
     const opts={mode,reverse,manual:transmissionMode!=='auto',wet:settings.weather==='wet',night:settings.daytime==='night',...(stage?{campaignStage:stage.id}:{})};
+    if(roundTrip)opts.turnControl=settings.duelTurnControl==='manual'?'manual':'assisted';
     const [attempt]=await Promise.all([account.request('/api/runs/start',{method:'POST',body:JSON.stringify({car:car.id,track:course.id,...opts})}),renderer.prepareScenery()]);
-    const paced=attempt.options.rivals||[attempt.options.rival];
-    const mismatches=paced.filter(rival=>rival?.targetTimeReachable===false);
-    if(mismatches.length){
-      const rival=mismatches[0],actual=rival.estimatedTimeSec==null?'sin estimación':fmtTime(rival.estimatedTimeSec);
-      toast(rival.name+' · objetivo '+fmtTime(rival.targetTimeSec)+' · ritmo viable '+actual);
-    }
     closeModal();keys.clear();driving.clear();
     race=createRace(car,course,attempt.options||opts);race.transmissionMode=transmissionMode;race.attempt=attempt.id;
     race.recorder=new RunRecorder();race.watchReplay=new RaceReplay(race);
     renderer.setCar(race.car);renderer.setRival(race.rival);
     if(race.grid)renderer.setNetworkPlayers(race.grid.map(o=>({id:'grid-'+o.rival.id,car:o.car.id,build:{color:o.car.color}})));
     renderer.particles=[];showScreen('race');race.replaySong=raceSong();sound.play(race.replaySong);
-    const motors=race.grid?.map(o=>o.car.id)??(stage?.kind==='duel'?[race.rival.car]:[]);
+    const motors=race.grid?.map(o=>o.car.id)??(roundTrip||stage?.kind==='duel'?[race.rival.car]:[]);
     void sound.driving?.prepare([race.car.id,...motors]);
-    $('track-hud-name').textContent=stage?course.name:routeTitle(course,reverse);$('total-distance').textContent=(race.finishDistance/1000).toFixed(2);
+    $('track-hud-name').textContent=stage?course.name+' · '+t(campaignDirectionLabel(stage,course.closed)):
+      roundTrip?roundTripTitle(course):routeTitle(course,reverse);
+    $('total-distance').textContent=((race.finishDistance-(course.roundTrip?ROUND_TRIP_START:0))/1000).toFixed(2);
     $('transmission-label').textContent=race.manual?'MT':'AT';
     const stageMedia=progression.catalog?.stages.find(s=>s.id===stage?.id)?.media,isDuel=stage?.kind==='duel';
-    $('race-mode-label').textContent=stage?.kind==='trial'?t('CAMPAÑA / TIME TRIAL'):race.grid?t('CAMPAÑA / CARRERA MÚLTIPLE'):isDuel?t('CAMPAÑA / NIVEL '+race.rival.level):'TIME ATTACK';
+    $('race-mode-label').textContent=stage?.kind==='trial'?t('CAMPAÑA / TIME TRIAL'):race.grid?t('CAMPAÑA / CARRERA MÚLTIPLE'):isDuel?t('CAMPAÑA / NIVEL '+race.rival.level):roundTrip?t('Duelo ida y vuelta'):'TIME ATTACK';
     const details=progression.catalog?.stages.find(s=>s.id===stage?.id);
-    const rivals=race.grid?details.rivals:isDuel?[{...race.rival,portrait:stageMedia.driverPortrait}]:[];
+    const rivals=race.grid?details.rivals:isDuel?[{...race.rival,portrait:stageMedia.driverPortrait}]:roundTrip?[race.rival]:[];
     prepareRaceHud(rivals);
     if(stage)showRaceIntro(rivals);
     hud();
@@ -584,7 +612,7 @@ function nextArcade(){
   if(settings.track===TRACKS.length-1){quit();return;}
   startRace();
 }
-const actions={collection:()=>{closeModal();collectibles.open();},replay:startReplay,'replay-exit':stopReplay,'replay-pause':toggleReplay,'replay-restart':()=>{seekReplay(0);if(replayPlayer?.paused)toggleReplay();},'replay-camera':cycleReplayCamera,play:()=>{currentCampaign=null;closeModal();showScreen('play');document.querySelector('[data-play-mode]')?.focus();},ranking:()=>ranking.open(),home:()=>{closeModal();showScreen('menu');},back:navigateBack,campaign:()=>{closeModal();progression.openCampaign();},shop:()=>{account.close();closeModal();progression.openShop();},offline:()=>openRaceSetup('offline'),profile:()=>{if(account?.require())account.open();},exit:()=>openModal('exit'),'exit-confirm':leaveToTitle,garage:()=>{closeModal();showScreen('garage');},workshop:()=>{closeModal();workshop.open(CARS[settings.car]);},music:()=>openModal('music'),settings:openOptions,'gamepad-config':()=>{if(driving.gamepad)openModal('gamepad-config');},controls:()=>openModal('controls'),'control-layout':opener=>{driving.openEditor();openModal('control-layout',opener);},online:requestOnline,'online-rematch':()=>net.send({type:'rematch'}),'online-exit':()=>net.leave(),camera:cycleCamera,headlights:switchLights,reposition:repositionPlayer,focus:useFocus,next:nextArcade,close:()=>screen==='settings'&&!modal?closeOptions():closeModal(),pause,resume,restart:()=>{if(race?.awaitingRecord)return;if(race?.campaignStage)progression.begin(progression.catalog.stages.find(s=>s.id===race.campaignStage));else startRace();},quit,fullscreen:()=>requestFullscreen(),mute:()=>{sound.muted=!sound.muted;sound.volume();toast(sound.muted?'Música silenciada. Pulsa M para activarla.':'Música activada.');}};
+const actions={collection:()=>{closeModal();collectibles.open();},replay:startReplay,'replay-exit':stopReplay,'replay-pause':toggleReplay,'replay-restart':()=>{seekReplay(0);if(replayPlayer?.paused)toggleReplay();},'replay-camera':cycleReplayCamera,play:()=>{currentCampaign=null;closeModal();showScreen('play');document.querySelector('[data-play-mode]')?.focus();},ranking:()=>ranking.open(),home:()=>{closeModal();showScreen('menu');},back:navigateBack,campaign:()=>{closeModal();progression.openCampaign();},shop:()=>{account.close();closeModal();progression.openShop();},offline:()=>openRaceSetup('offline'),profile:()=>{if(account?.require())account.open();},exit:()=>openModal('exit'),'exit-confirm':leaveToTitle,garage:()=>{closeModal();showScreen('garage');},workshop:()=>{closeModal();workshop.open(CARS[settings.car]);},music:()=>openModal('music'),settings:openOptions,'gamepad-config':()=>{if(driving.gamepad)openModal('gamepad-config');},controls:()=>openModal('controls'),'control-layout':opener=>{driving.openEditor();openModal('control-layout',opener);},online:requestOnline,'online-rematch':()=>net.send({type:'rematch'}),'online-exit':()=>net.leave(),camera:cycleCamera,headlights:switchLights,reposition:repositionPlayer,focus:useFocus,next:nextArcade,close:()=>screen==='settings'&&!modal?closeOptions():closeModal(),pause,resume,restart:()=>{if(race?.awaitingRecord)return;if(race?.campaignStage)progression.begin(progression.catalog.stages.find(s=>s.id===race.campaignStage));else startRace({roundTrip:!!race?.track.roundTrip});},quit,fullscreen:()=>requestFullscreen(),mute:()=>{sound.muted=!sound.muted;sound.volume();toast(sound.muted?'Música silenciada. Pulsa M para activarla.':'Música activada.');}};
 document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click',()=>actions[b.dataset.action]?.(b)));$('start').addEventListener('click',startRace);$('modal-backdrop').addEventListener('click',()=>{if(!['pause','results','online-results'].includes(modal))closeModal();});
 for(const [id,key] of [['camera','camera'],['daytime','daytime'],['quality','quality']]){$(id).value=settings[key];$(id).addEventListener('change',()=>{settings[key]=$(id).value;save();if(id==='quality'){adaptiveResolution.reset();renderer.resolutionScale=1;frameMonitor.reset();}renderer.quality=Number(settings.quality);renderer.cameraMode=Number(settings.camera);renderer.resetCamera=true;});}
 for(const [id,key]of [['cabin-motion','cabinMotion'],['cabin-fov','cabinFov']]){$(id).value=settings[key];$(id).addEventListener('input',e=>{settings[key]=Number(e.target.value);save();});}for(const [id,key]of [['cabin-hands','cabinHands'],['stable-horizon','stableHorizon']]){$(id).checked=settings[key];$(id).addEventListener('change',e=>{settings[key]=e.target.checked;save();});}
@@ -629,7 +657,7 @@ window.addEventListener('keydown',e=>{
 window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',()=>{keys.clear();driving.clear();if(screen==='race')pause();else if(screen==='replay'&&!replayPlayer?.paused)toggleReplay();});document.addEventListener('visibilitychange',()=>{if(!document.hidden)return;if(screen==='race')pause();else if(screen==='replay'&&!replayPlayer?.paused)toggleReplay();});
 let padOld=[];
 function getInput(){const pressed=action=>driving.has(action)||[...keys].some(code=>driving.keyMatches(action,code));let steer=driving.steering||Number(pressed('right'))-Number(pressed('left')),throttle=pressed('throttle'),brake=pressed('brake'),handbrake=pressed('handbrake');
-  const pad=driving.gamepad;if(pad){const buttons=pad.buttons.map(b=>b.pressed),map=driving.settings.gamepadBindings;const edge=action=>buttons[map[action]]&&!padOld[map[action]];if(modal==='gamepad-config'&&driving.pendingBinding?.device==='gamepad'){const button=buttons.findIndex((down,i)=>down&&!padOld[i]);if(button>=0)driving.assignBinding(button);padOld=buttons;return {steer,throttle,brake,handbrake};}if(!settings.enableGamepad){padOld=buttons;return {steer,throttle,brake,handbrake};}const axis=pad.axes[0]||0;if(Math.abs(axis)>.12)steer=axis;throttle||=pad.buttons[map.throttle]?.value>.15;brake||=pad.buttons[map.brake]?.value>.15;handbrake||=buttons[map.handbrake];if(screen==='title'&&buttons.some((down,i)=>down&&!padOld[i]))enterGame();else if(screen==='menu'&&!modal&&account?.user?.onboarded&&$('account-panel').classList.contains('hidden')&&!document.querySelector('dialog[open]')){if(buttons[12]&&!padOld[12])moveMenu('ArrowUp');if(buttons[13]&&!padOld[13])moveMenu('ArrowDown');if(buttons[0]&&!padOld[0])$('main-menu-actions').querySelector('.selected')?.click();}else if(screen==='replay'){if(buttons[0]&&!padOld[0])toggleReplay();if(buttons[1]&&!padOld[1])stopReplay();if(buttons[3]&&!padOld[3])cycleReplayCamera();if(buttons[14]&&!padOld[14])seekReplay(replayPlayer.at-5);if(buttons[15]&&!padOld[15])seekReplay(replayPlayer.at+5);}else if(progression?.comicOpen||screen==='campaign'){progression?.controller(buttons,padOld);}else if(screen==='play'){if(modal==='mode'){if(buttons[0]&&!padOld[0])$('mode-enter').click();if(buttons[1]&&!padOld[1])closeModal();}else if(!modal){const cards=[...document.querySelectorAll('[data-play-mode]')],i=Math.max(0,cards.indexOf(document.activeElement));if((buttons[13]&&!padOld[13])||(buttons[15]&&!padOld[15]))cards[(i+1)%3].focus();if((buttons[12]&&!padOld[12])||(buttons[14]&&!padOld[14]))cards[(i+2)%3].focus();if(buttons[0]&&!padOld[0])cards[i].click();if(buttons[1]&&!padOld[1])showScreen('menu');}}if(edge('pause')){if(screen==='race')pause();else if(screen==='paused')resume();}if(screen==='race'){if(edge('camera'))cycleCamera();if(edge('headlights'))switchLights();if(edge('focus'))useFocus();if(edge('reposition'))repositionPlayer();if(driving.mode==='sequential'){if(edge('up'))shiftGear(1,true);if(edge('down'))shiftGear(-1,true);}}padOld=buttons;}else padOld=[];
+  const pad=driving.gamepad;if(pad){const buttons=pad.buttons.map(b=>b.pressed),map=driving.settings.gamepadBindings;const edge=action=>buttons[map[action]]&&!padOld[map[action]];if(modal==='gamepad-config'&&driving.pendingBinding?.device==='gamepad'){const button=buttons.findIndex((down,i)=>down&&!padOld[i]);if(button>=0)driving.assignBinding(button);padOld=buttons;return {steer,throttle,brake,handbrake};}if(!settings.enableGamepad){padOld=buttons;return {steer,throttle,brake,handbrake};}const axis=pad.axes[0]||0;if(Math.abs(axis)>.12)steer=axis;throttle||=pad.buttons[map.throttle]?.value>.15;brake||=pad.buttons[map.brake]?.value>.15;handbrake||=buttons[map.handbrake];if(screen==='title'&&buttons.some((down,i)=>down&&!padOld[i]))enterGame();else if(screen==='menu'&&!modal&&account?.user?.onboarded&&$('account-panel').classList.contains('hidden')&&!document.querySelector('dialog[open]')){if(buttons[12]&&!padOld[12])moveMenu('ArrowUp');if(buttons[13]&&!padOld[13])moveMenu('ArrowDown');if(buttons[0]&&!padOld[0])$('main-menu-actions').querySelector('.selected')?.click();}else if(screen==='replay'){if(buttons[0]&&!padOld[0])toggleReplay();if(buttons[1]&&!padOld[1])stopReplay();if(buttons[3]&&!padOld[3])cycleReplayCamera();if(buttons[14]&&!padOld[14])seekReplay(replayPlayer.at-5);if(buttons[15]&&!padOld[15])seekReplay(replayPlayer.at+5);}else if(progression?.comicOpen||screen==='campaign'){progression?.controller(buttons,padOld);}else if(screen==='play'){if(modal==='mode'){if(buttons[0]&&!padOld[0])$('mode-enter').click();if(buttons[1]&&!padOld[1])closeModal();}else if(!modal){const cards=[...document.querySelectorAll('[data-play-mode]')],i=Math.max(0,cards.indexOf(document.activeElement));if((buttons[13]&&!padOld[13])||(buttons[15]&&!padOld[15]))cards[(i+1)%cards.length].focus();if((buttons[12]&&!padOld[12])||(buttons[14]&&!padOld[14]))cards[(i+cards.length-1)%cards.length].focus();if(buttons[0]&&!padOld[0])cards[i].click();if(buttons[1]&&!padOld[1])showScreen('menu');}}if(edge('pause')){if(screen==='race')pause();else if(screen==='paused')resume();}if(screen==='race'){if(edge('camera'))cycleCamera();if(edge('headlights'))switchLights();if(edge('focus'))useFocus();if(edge('reposition'))repositionPlayer();if(driving.mode==='sequential'){if(edge('up'))shiftGear(1,true);if(edge('down'))shiftGear(-1,true);}}padOld=buttons;}else padOld=[];
   return {steer,throttle,brake,handbrake};
 }
 
@@ -658,12 +686,14 @@ function prepareRaceHud(rivals){
   }
   $('additional-rivals').replaceChildren(...rivals.slice(1).map(rival=>driverCard(rival.name,rival.portrait,rival.car)));
   $('online-standings').classList.add('hidden');
+  $('round-trip-phase').hidden=true;$('round-trip-split').hidden=true;
   lastCount=4;lastAward=0;lastBlind=0;awardUntil=0;zoneWasActive=false;lastZoneCue=-10;lastFocusActivation=0;lastWallContact=false;
   $('zone-award').textContent='';$('race-intro').classList.add('hidden');$('race').classList.remove('intro-active');
 }
 function showRaceIntro(rivals,seconds=RACE_INTRO_SECONDS){
   $('race-intro-title').textContent=race.track.name;
-  const conditions=[race.night?'Noche':'Día',race.wet?'Lluvia':'Asfalto seco'];
+  const direction=campaignDirectionLabel(campaignEvent(race.campaignStage),race.track.closed);
+  const conditions=[direction,race.night?'Noche':'Día',race.wet?'Lluvia':'Asfalto seco'];
   if(race.fog)conditions.push('Niebla');
   if(race.laps>1)conditions.push(race.laps+' vueltas');
   $('race-intro-conditions').textContent=conditions.map(t).join(' · ');
@@ -681,6 +711,7 @@ function repositionPlayer(){
   if(repositionRace(race)){race.recorder?.action(2);racePresentation.reset(race);keys.clear();driving.clear();renderer.resetCamera=true;hud();}
 }
 function useFocus(){
+  if(turningAround(race))return;
   if(!race||screen!=='race'||race.introRemaining>0)return;
   if(race.online){net.raceAction('focus');return;}
   if(activateFocus(race)){race.recorder?.action(1);hud();}
@@ -722,11 +753,39 @@ function hud(){
     $('advantage').textContent='VUELTA '+Math.min(race.laps,Math.floor(race.s/track.length)+1)+' / '+race.laps;
     $('distance').textContent=(Math.min(race.s,race.finishDistance)/1000).toFixed(2);
     $('checkpoint').textContent='SECTOR '+(race.checkpoints%4+1)+' / 4';
+  }else if(race.laps>1){
+    const lap=Math.min(race.laps,Math.floor(race.s/track.length)+1);
+    $('checkpoint').textContent=t('Vuelta')+' '+lap+' / '+race.laps;
+    $('distance').textContent=(Math.min(race.s,race.finishDistance)/1000).toFixed(2);
   }
+  if(track.roundTrip){
+    const turning=turningAround(race);
+    const turnMessage=race.turnControl==='manual'?'Giro manual':'Giro asistido';
+    const phase=turning?turnMessage:race.s>=track.roundTrip.returnStart?'Regreso':'Ida';
+    const remaining=Math.ceil(track.roundTrip.turnStart-race.s);
+    const approach=race.turnControl==='manual'&&remaining>0&&remaining<=135;
+    $('checkpoint').textContent=t(phase);
+    $('round-trip-phase').hidden=!turning&&!approach;
+    $('round-trip-phase').textContent=approach?t('Frena para girar')+' · '+remaining+' m':turning?t(turnMessage):'';
+    $('distance').textContent=(Math.max(0,Math.min(race.s,race.finishDistance)-ROUND_TRIP_START)/1000).toFixed(2);
+    const split=$('round-trip-split'),visible=race.turnSplit!=null&&race.elapsed-race.turnSplit<4;
+    if(visible){
+      const label=t(track.reverse?'Parcial de subida':'Parcial de bajada'),time=fmtTime(race.turnSplit);
+      if($('round-trip-split-label').textContent!==label)$('round-trip-split-label').textContent=label;
+      if($('round-trip-split-time').textContent!==time)$('round-trip-split-time').textContent=time;
+      const gap=$('round-trip-split-gap');
+      gap.hidden=race.rivalTurnSplit==null;
+      if(!gap.hidden){
+        const margin=race.rivalTurnSplit-race.turnSplit,text=(margin<0?'−':'+')+Math.abs(margin).toFixed(2)+' s';
+        if(gap.textContent!==text)gap.textContent=text;
+      }
+    }
+    split.hidden=!visible;
+  }else{$('round-trip-phase').hidden=true;$('round-trip-split').hidden=true;}
   if(race.online)onlineHud();skillHud();drawMinimap();
 }
 function drawMinimap(){drawNavigation($('minimap'),track,race);}
-function finish(){sealReplay();if(race.campaignStage){finishCampaign();return;}showScreen('results');sound.update(race,false);const champion=race.mode==='arcade'&&race.won&&settings.track===TRACKS.length-1;$('result-eyebrow').textContent=champion?'ARCADE ALL CLEAR':race.won?'DUEL COMPLETE':race.rivalFinished?'RIVAL FINISHED':'TIME OVER';$('results-title').innerHTML=champion?'LEYENDA DEL <em>TOUGE.</em>':race.won?'NOCHE <em>PERFECTA.</em>':'UNA CURVA <em>MÁS.</em>';$('result-message').textContent=champion?'Takumi, Keisuke, Kogashiwa, Mako, God Hand, Shinji y Kanata: ruta completa.':race.won?(race.mode==='time'?routeTitle(race.track,race.track.reverse)+' · '+t('Ruta completada. Busca tu mejor trazada.'):`Has vencido a ${race.rival.name}. ${race.mode==='arcade'?'El siguiente rival te espera.':'Esta noche, la montaña fue tuya.'}`):race.rivalFinished?`${race.rival.name} cruzó la meta primero. Afina las frenadas y vuelve a desafiarlo.`:'Se agotó el tiempo. Busca los puntos de control.';$('result-time').textContent=fmtTime(race.elapsed);$('result-drift').textContent=Math.floor(race.driftPoints).toLocaleString();$('result-apex').textContent=Math.floor(race.skill.points).toLocaleString();$('result-best').textContent='VERIFICANDO…';$('next-arcade').classList.toggle('hidden',race.mode!=='arcade'||!race.won);$('next-arcade-label').textContent=champion?'RUTA COMPLETADA':`SIGUIENTE / ${TRACKS[Math.min(6,settings.track+1)].name}`;openModal('results');saveRun(race);}
+function finish(){sealReplay();if(race.campaignStage){finishCampaign();return;}showScreen('results');sound.update(race,false);const champion=race.mode==='arcade'&&race.won&&settings.track===TRACKS.length-1;$('result-eyebrow').textContent=champion?'ARCADE ALL CLEAR':race.won?'DUEL COMPLETE':race.rivalFinished?'RIVAL FINISHED':'TIME OVER';$('results-title').innerHTML=champion?'LEYENDA DEL <em>TOUGE.</em>':race.won?'NOCHE <em>PERFECTA.</em>':'UNA CURVA <em>MÁS.</em>';$('result-message').textContent=champion?'Takumi, Keisuke, Kogashiwa, Mako, God Hand, Shinji y Kanata: ruta completa.':race.won?(race.mode==='time'?routeTitle(race.track,race.track.reverse)+' · '+t('Ruta completada. Busca tu mejor trazada.'):`Has vencido a ${race.rival.name}. ${race.mode==='arcade'?'El siguiente rival te espera.':'Esta noche, la montaña fue tuya.'}`):race.rivalFinished?`${race.rival.name} cruzó la meta primero. Afina las frenadas y vuelve a desafiarlo.`:'Se agotó el tiempo. Busca los puntos de control.';$('result-time').textContent=fmtTime(race.elapsed);$('result-drift').textContent=Math.floor(race.driftPoints).toLocaleString();$('result-apex').textContent=Math.floor(race.skill.points).toLocaleString();$('result-best').textContent='VERIFICANDO…';$('next-arcade').classList.toggle('hidden',race.mode!=='arcade'||!race.won);$('next-arcade-label').textContent=champion?'RUTA COMPLETADA':`SIGUIENTE / ${TRACKS[Math.min(6,settings.track+1)].name}`;if(race.track.roundTrip){$('result-eyebrow').textContent=roundTripTitle(race.track,race.turnControl);$('result-message').textContent=t(race.won?'Ganaste el duelo.':race.rivalFinished?'El rival cruzó primero la meta.':'Se agotó el tiempo del duelo.');}openModal('results');saveRun(race);}
 function lockResult(r,locked){
   r.awaitingRecord=locked;
   const panel=$('results-panel');
@@ -920,7 +979,7 @@ $('welcome-dialog').addEventListener('close',event=>{if(event.currentTarget.retu
 progression=new ProgressionClient(account,{screen:showScreen,car:ownedCar,garage:()=>workshop.open(CARS[settings.car]),prepare:prepareCampaign,start:()=>startRace(),preview:car=>renderer.setCar(car),songs:allSongs,refreshSongs,selectSong:id=>{const song=allSongs().find(s=>s.id===id);if(song)selectSong(song);},storyPage:file=>{sound.pageAudio.setVolume(sound.muted?0:settings.engineVolume/100);sound.pageAudio.play(file);},storyAudio:song=>{syncMenuMusic();sound.stop();if(song)sound.play(song);},storyStop:()=>{sound.stop();syncMenuMusic();}});
 progression.callbacks.shopScene=section=>{renderer.shopSection=section;};
 progression.callbacks.brief=briefRace;
-playMenu=new PlayMenu({openModal,closeModal,active:()=>screen==='play'&&!modal,onlineComingSoon:()=>account.offlineEdition,enter:mode=>mode==='campaign'?progression.openCampaign():mode==='time'?openRaceSetup():requestOnline()});
+playMenu=new PlayMenu({openModal,closeModal,active:()=>screen==='play'&&!modal,onlineComingSoon:()=>account.offlineEdition,enter:mode=>mode==='campaign'?progression.openCampaign():mode==='time'?openRaceSetup():mode==='round-trip'?briefRoundTrip():requestOnline()});
 const collectibles=new Collectibles(account,{screen:showScreen,chestCue:()=>sound.chestCue(),cars:CARS,tracks:TRACKS,preview:car=>renderer.setCar(ownedCar(car)),view:(angle,zoom)=>{renderer.collectionAngle=angle;renderer.collectionZoom=zoom;}});
 ranking=new Ranking(account,{openModal,cars:CARS,publicLicense:id=>collectibles.publicLicense(id),config:()=>({track:recordTrack(track.id,settings.timeReverse===true),name:routeTitle(track,settings.timeReverse===true),night:settings.daytime==='night',wet:settings.weather==='wet',manual:driving.choice!=='auto'})});
 workshop=new Workshop(account,{screen:showScreen,active:()=>screen==='workshop',preview:car=>renderer.setCar(car)});
@@ -957,13 +1016,15 @@ function frame(now){
   }
   const replayActive=screen==='replay'&&!replayPlayer?.paused&&!document.hidden;
   sound.update(visualRace,replayActive||screen==='race'&&!resumeAt&&race?.countdown===0&&!race.finished&&!document.hidden,replayActive?{throttle:!visualRace.braking&&visualRace.speed>0,brake:visualRace.braking}:input);
-  const introCamera=screen==='race'&&race?.introActive?raceIntroCamera(race,race.introDuration-race.introRemaining):null;
+  const turnShot=['race','paused'].includes(screen)&&assistedTurn(visualRace);
+  const introCamera=turnShot?roundTripCamera(visualRace,worldAt):
+    screen==='race'&&race?.introActive?raceIntroCamera(race,race.introDuration-race.introRemaining):null;
   const editingCharacter=!!account?.avatar3DEditor?.canvas&&!$('account-panel').classList.contains('hidden');
   const showWorld=!editingCharacter&&!['campaign','online-loading'].includes(screen)&&
     (screen!=='collection'||collectibles.tab==='cars')&&(screen!=='shop'||progression.shopSection==='dealer');
   if(showWorld)renderer.render(visualRace,screen,renderDt,{day:race?!race.night:settings.daytime==='day',shake:settings.shake,cabinMotion:settings.cabinMotion,cabinFov:settings.cabinFov,cabinHands:settings.cabinHands,stableHorizon:settings.stableHorizon,song:raceSong().name,replayCamera,introCamera});
   else{renderer.cabinActive=false;document.body.classList.remove('cabin-3d');renderer.stats={...renderer.stats,drawCalls:0,vertices:0,mirrorPasses:0};}
-  cockpit.draw(visualRace,['race','paused','results'].includes(screen)&&!race?.introRemaining&&renderer.cameraMode===3,Math.min(dt,.05),{song:raceSong().name,gpuMirror:renderer.mirrorReady,time:renderer.time});
+  cockpit.draw(visualRace,['race','paused','results'].includes(screen)&&!race?.introRemaining&&!turnShot&&renderer.cameraMode===3,Math.min(dt,.05),{song:raceSong().name,gpuMirror:renderer.mirrorReady,time:renderer.time});
   if(screen==='menu'&&renderer.overlook?.weather.id==='rain')cornerEffects.drawOverlookRain(renderer.time);
   else cornerEffects.draw(visualRace,['race','paused','results'].includes(screen),screen==='race'?Math.min(dt,.05):0,settings.shake,renderer.cameraMode===3,renderer.time,renderer.cabinActive?renderer.cabin.mirrorBounds:null);
   if(document.hidden)frameMonitor.reset();else frameMonitor.record(now,performance.now()-workStart,renderer.stats);

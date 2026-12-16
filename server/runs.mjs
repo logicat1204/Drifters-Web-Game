@@ -1,9 +1,11 @@
 import {randomUUID} from 'node:crypto';
 import {setImmediate} from 'node:timers/promises';
-import {ALL_CARS as CARS,ALL_TRACKS as TRACKS,campaignRivalStart,createRace,makeTrack,updateRace,repositionRace} from '../js/sim.mjs';
+import {ALL_CARS as CARS,ALL_TRACKS as TRACKS,campaignRivalStart,createRace,raceFinishDistance,updateRace,repositionRace} from '../js/sim.mjs';
+import {ROUND_TRIP_START,ROUND_TRIP_TRACK,turningAround} from '../js/round-trip.mjs';
 import {activateFocus} from '../js/focus.mjs';
 import {campaignStage,stageAvailable,CAMPAIGN_CHAPTERS,campaignConditions} from '../js/campaign.mjs';
 import {campaignEvent,eventAvailable} from '../js/campaign-events.mjs';
+import {campaignRaceOptions} from '../js/campaign-formats.mjs';
 import {stockBuild,campaignPreparationIssue} from '../js/tuning.mjs';
 import {CampaignTargets} from './campaign-targets.mjs';
 import {calibrateRival,calibrationTrack} from './rival-calibration.mjs';
@@ -23,28 +25,36 @@ export class Runs {
     for(const [id,run] of this.pending)if(run.userId===userId&&!run.busy)this.pending.delete(id);
     const eventRules=data.campaignRules===true,lookup=eventRules?campaignEvent:campaignStage,available=eventRules?eventAvailable:stageAvailable;
     const stage=data.mode==='campaign'?lookup(data.campaignStage):null;
-    if(data.reverse===true&&data.mode!=='time')throw Error('El sentido inverso solo está disponible en Time Attack.');
+    const roundTrip=data.mode==='round-trip';
+    if(roundTrip&&data.turnControl!==undefined&&!['manual','assisted'].includes(data.turnControl))throw Error('Tipo de giro inválido.');
+    if(data.reverse===true&&!roundTrip&&!['time','campaign'].includes(data.mode))throw Error('El sentido inverso solo está disponible en Time Attack.');
     if(data.mode==='campaign'&&!available(stage,user.campaign.map(s=>s.id)))throw Error('Nivel de campaña bloqueado.');
     const car=CARS.find(c=>c.id===data.car),track=TRACKS.find(t=>t.id===(stage?.track||data.track));
-    if(!car||!user.cars.includes(car.id)||!track||!['time','battle','arcade','campaign'].includes(data.mode))throw Error('Configuración de carrera inválida o coche no comprado.');
+    if(!car||!user.cars.includes(car.id)||!track||!['time','battle','arcade','campaign','round-trip'].includes(data.mode)||roundTrip&&track.id!==ROUND_TRIP_TRACK)throw Error('Configuración de carrera inválida o coche no comprado.');
     const preparationIssue=campaignPreparationIssue(stage,car,user.garage[car.id]?.build||stockBuild());
     if(preparationIssue)throw Error(preparationIssue);
     const chapter=stage?CAMPAIGN_CHAPTERS.find(c=>c.id===stage.chapter):null;
     const conditions=stage?campaignConditions(stage):null,rematch=!!conditions?.rematch;
+    const courseOptions=stage?campaignRaceOptions(stage):{
+      ...(['time','round-trip'].includes(data.mode)?{reverse:data.reverse===true,gradePhysics:true}:{}),
+      ...(roundTrip?{roundTrip:true,turnControl:data.turnControl||'assisted'}:{})
+    };
+    const course=calibrationTrack(track,courseOptions);
     const driver=(rival,index)=>{
       const details={...(eventRules?this.targets.rival(stage,rival):rival),code:CARS.find(c=>c.id===rival.car).code};
       if(details.targetTimeSec==null)return details;
-      const {s,lateral}=campaignRivalStart(index);
-      return calibrateRival(calibrationTrack(track),details,{wet:conditions.wet,laps:stage.laps||1,startS:s,lane:lateral});
+      const {s,lateral}=courseOptions.roundTrip?{s:ROUND_TRIP_START,lateral:1.7}:campaignRivalStart(index);
+      return calibrateRival(course,details,{wet:conditions.wet,laps:courseOptions.laps||1,startS:s,lane:lateral,
+        gradePhysics:courseOptions.gradePhysics,turnControl:courseOptions.turnControl});
     };
     const register=raceEvent=>{
       const options={build:user.garage[car.id]?.build||stockBuild(),mode:data.mode,manual:data.manual===true,wet:stage?conditions.wet:data.wet===true,night:stage?conditions.night:data.night!==false,focusType:user.focusType,focusEnabled:user.focusUnlocked.includes(user.focusType),
-        ...(data.mode==='time'?{reverse:data.reverse===true,gradePhysics:true}:{}),
+        ...courseOptions,
         ...(stage?{campaignStage:stage.id,rematch,fog:!!chapter.fog,eventKind:stage.kind,campaignRules:eventRules,...raceEvent}:{})},id=randomUUID();
-      this.pending.set(id,{userId,car,track,options,created:this.now(),busy:false});return {id,track:track.id,options};
+      this.pending.set(id,{userId,car,track:course,options,created:this.now(),busy:false});return {id,track:track.id,options};
     };
     if(!stage)return register({});
-    if(stage.kind==='trial')return register({targetTime:this.targets.trial(stage,track.length)});
+    if(stage.kind==='trial')return register({targetTime:this.targets.trial(stage,raceFinishDistance(course,courseOptions.laps))});
     if(stage.kind==='grid'){
       const rivals=stage.rivals.map(driver);
       const grid=resolved=>register({rivals:resolved,laps:stage.laps});
@@ -63,14 +73,13 @@ export class Runs {
     const started=performance.now();let phase='verification';
     attempt.busy=true;this.busy++;try{
       if(logGrid)console.info('[race-save] verifying grid',{event:attempt.options.campaignStage,ticks});
-      const track=isGrid?calibrationTrack(attempt.track):makeTrack(attempt.track,attempt.options.reverse);
-      const r=createRace(attempt.car,track,attempt.options);let steps=0,sliceStart=performance.now(),loggedFocus=false;
+      const r=createRace(attempt.car,attempt.track,attempt.options);let steps=0,sliceStart=performance.now(),loggedFocus=false;
       for(const [n,steer,flags,gear,actions] of frames){
         if(r.finished)throw invalidReplay('Hay controles posteriores a la meta.');
         if(actions&1){
           if(r.focus.enabled===false)throw invalidReplay('Activación de concentración inválida.');
           // An enabled driver's press is a no-op if the authoritative car is not ready.
-          const activated=activateFocus(r);
+          const activated=!turningAround(r)&&activateFocus(r);
           if(!activated&&logGrid&&!loggedFocus){
             loggedFocus=true;
             console.info('[race-save] grid focus unavailable',{event:attempt.options.campaignStage,tick:steps,

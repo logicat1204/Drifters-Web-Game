@@ -1,6 +1,7 @@
 import {CAMPAIGN_CHAPTERS,CAMPAIGN_SEASONS,CAMPAIGN_STAGES,campaignStages,seasonStageId} from './campaign.mjs';
 import {CAMPAIGN_WORLDS} from './campaign-worlds.mjs';
 import {EXPANSION_DRIVERS} from './expansion-drivers.mjs';
+import {withCampaignFormat} from './campaign-formats.mjs';
 
 const drivers=Object.fromEntries(CAMPAIGN_STAGES.map(stage=>[stage.id,stage]));
 const guest=(id,name,car,color,level,style)=>({id,name,short:name,car,color,level,style});
@@ -39,6 +40,7 @@ function makeEvents(season){
         ...common,id:stageId(season,baseId),baseId,name,short:name.split(' · ')[0],car,color,style,level:ngplus?Math.min(5,level+1):level,
         kind:'duel',folder:baseId,portrait
       }));
+      if(chapter.id==='enna')rivals.sort((a,b)=>Number(a.baseId==='tachi-enna')-Number(b.baseId==='tachi-enna'));
       return [trial,...rivals];
     }
     if(!mf)return [trial,...duels.filter(s=>s.chapter===chapter.id).map(stage=>duel(stage.baseId||stage.id))];
@@ -50,7 +52,7 @@ function makeEvents(season){
       const name={'manazuru-grid-1':'Carrera múltiple 1','manazuru-grid-2':'Carrera múltiple 2','manazuru-grid-3':'Final de parrilla'}[baseId]||'Carrera múltiple';
       return {...common,id:stageId(season,baseId),baseId,kind:'grid',name,short:name,laps,level:Math.max(...rivals.map(r=>r.level)),rivals};
     })];
-  });
+  }).map(withCampaignFormat);
 }
 
 const eventsBySeason=Object.fromEntries(CAMPAIGN_SEASONS.map(({id})=>[id,makeEvents(id)]));

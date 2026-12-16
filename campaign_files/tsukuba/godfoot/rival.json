@@ -1,8 +1,17 @@
 {
   "style": "Grip",
   "targetTimeSec": {
-    "dry": 185,
-    "rain": 200,
-    "ngplus": 182
+    "dry": {
+      "downhill": 184.82,
+      "uphill": 188.22
+    },
+    "rain": {
+      "downhill": 199.32,
+      "uphill": 202.73
+    },
+    "ngplus": {
+      "downhill": 181.46,
+      "uphill": 184.91
+    }
   }
 }

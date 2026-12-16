@@ -8,9 +8,11 @@ import {promisify} from 'node:util';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {CARS,STARTER_CARS,ALL_CARS,HANDLING_VERSION,ALL_TRACKS as TRACKS,recordTrack} from '../js/sim.mjs';
+import {ROUND_TRIP_TRACK} from '../js/round-trip.mjs';
 import {defaultAvatar,validateAvatar,migrateAvatar,cosmeticId,avatarLayers,COSMETICS,avatarInventory} from '../js/avatar.mjs';
 import {CAMPAIGN_CHAPTERS,campaignStage,stageAvailable,campaignReward,campaignReplayReward,campaignStages} from '../js/campaign.mjs';
 import {campaignChest,campaignEvent,campaignFocusUnlocks,canViewStory,chestAvailable,eventAvailable} from '../js/campaign-events.mjs';
+import {campaignTimingVersion} from '../js/campaign-formats.mjs';
 import {FOCUS_TYPES} from '../js/focus.mjs';
 import {emailAddress,duplicateEmail,emailAlreadyLinked,invalidCredentials} from './account-email.mjs';
 import {assertShopEra,shopCars} from './shop-cars.mjs';
@@ -65,11 +67,15 @@ export function checkChapterStory(cleared,chapter,phase){
   if(phase==='start'?!stageAvailable(stages[0],cleared):!stages.every(s=>cleared.includes(s.id)))throw Object.assign(Error('Completa los desafíos anteriores para ver esta escena.'),{status:403});
 }
 export function checkRecordFilters({track,source,mode,car}){
-  const validTrack=TRACKS.some(t=>t.id===track||source==='solo'&&(!mode||mode==='time')&&recordTrack(t.id,true)===track);
-  if(mode&&!['time','battle','arcade','campaign'].includes(mode)||!validTrack||!['solo','online'].includes(source)||car&&!ALL_CARS.some(c=>c.id===car))throw Error('Filtro de récords inválido.');
+  const validTrack=TRACKS.some(t=>t.id===track||source==='solo'&&(!mode||mode==='time'||mode==='campaign')&&recordTrack(t.id,true)===track);
+  const validRoundTrip=source==='solo'&&(!mode||mode==='round-trip')&&['assisted','manual'].some(control=>
+    [false,true].some(reverse=>recordTrack(ROUND_TRIP_TRACK,reverse,true,control)===track));
+  const validCampaignTrack=source==='solo'&&(!mode||mode==='campaign')&&(track==='usui:laps-2'||
+    TRACKS.some(t=>[false,true].some(reverse=>recordTrack(t.id,reverse,true)===track)));
+  if(mode&&!['time','battle','arcade','campaign','round-trip'].includes(mode)||!validTrack&&!validRoundTrip&&!validCampaignTrack||!['solo','online'].includes(source)||car&&!ALL_CARS.some(c=>c.id===car))throw Error('Filtro de récords inválido.');
 }
 export function campaignPayout(stage,cleared,run,eventRules=false){
-  if(stage.track!==run.track||!(eventRules?eventAvailable:stageAvailable)(stage,cleared.map(s=>s.level_id)))throw Error('Nivel de campaña bloqueado.');
+  if(stage.track!==run.track.split(':')[0]||!(eventRules?eventAvailable:stageAvailable)(stage,cleared.map(s=>s.level_id)))throw Error('Nivel de campaña bloqueado.');
   const old=cleared.find(s=>s.level_id===stage.id)||cleared.find(s=>stage.legacyId&&s.level_id===stage.legacyId);
   const points=Math.max(run.points,old?.best_points||0);
   const base=campaignReward(stage,0),replay=campaignReplayReward(stage,0);
@@ -85,7 +91,8 @@ export function nonCampaignPayout(run,race){
   return base+drivingBonus(base,run.points);
 }
 export function runDocument(id,userId,r,source,finishTime,now){
-  return {id,user_id:userId,track:recordTrack(r.track.id,r.track.reverse),car:r.car.id,source,mode:r.mode,manual:Number(r.manual),wet:Number(r.wet),night:Number(r.night),
+  const track=r.campaignRules&&r.track.id==='usui'&&r.laps===2?'usui:laps-2':recordTrack(r.track.id,r.track.reverse,!!r.track.roundTrip,r.turnControl);
+  return {id,user_id:userId,track,car:r.car.id,source,mode:r.mode,manual:Number(r.manual),wet:Number(r.wet),night:Number(r.night),
     handling:HANDLING_VERSION,elapsed:finishTime,points:Math.floor(r.skill.points),drift:Math.floor(r.driftPoints),completed:Number(r.s>=(r.finishDistance||r.track.length)),
     won:Number(source==='online'?r.netPlace===1:r.won),created_at:now,campaign_level:(r.campaignRules?campaignEvent:campaignStage)(r.campaignStage)?.id??null,focus_type:r.focus.type,
     focus_enabled:Number(r.focus.enabled!==false),vehicle_build:JSON.stringify(validateBuild(r.car.build)),build_key:buildKey(r.car.build)};
@@ -217,7 +224,8 @@ export class Store {
   photo(id){const p=this.db.prepare('SELECT photo,photo_mime FROM profiles WHERE user_id=?').get(id);return p?.photo?{bytes:Buffer.from(p.photo),mime:p.photo_mime}:null;}
   portrait(id,transparent=false){const p=this.db.prepare('SELECT portrait_mode,photo,photo_mime,avatar FROM profiles WHERE user_id=?').get(id);if(!p)return null;if(p.portrait_mode==='photo'&&p.photo)return {bytes:Buffer.from(p.photo),mime:p.photo_mime};return {bytes:Buffer.from(avatarSvg(studioAvatarForProfile(JSON.parse(p.avatar)),transparent)),mime:'image/svg+xml'};}
   progression(id){
-    const cleared=this.db.prepare('SELECT level_id AS id,CASE WHEN handling=? THEN best_time END AS bestTime,best_points AS bestPoints,reward_coins AS rewardCoins FROM campaign_progress WHERE user_id=?').all(HANDLING_VERSION,id);
+    const cleared=this.db.prepare('SELECT level_id AS id,best_time AS bestTime,best_points AS bestPoints,reward_coins AS rewardCoins,handling FROM campaign_progress WHERE user_id=?').all(id)
+      .map(({handling,...row})=>({...row,bestTime:handling===campaignTimingVersion(campaignEvent(row.id),HANDLING_VERSION)?row.bestTime:null}));
     const campaignChests=this.db.prepare("SELECT reason FROM economy_ledger WHERE user_id=? AND reason LIKE 'chest:%'").all(id).map(row=>row.reason.slice(6));
     return {chapterStories:this.db.prepare('SELECT chapter_id,phase FROM chapter_story_seen WHERE user_id=?').all(id).map(s=>s.chapter_id+':'+s.phase),music:this.db.prepare('SELECT song_id FROM owned_music WHERE user_id=?').all(id).map(s=>s.song_id),garage:this.garage(id),coins:this.db.prepare('SELECT balance FROM wallets WHERE user_id=?').get(id)?.balance||0,campaign:cleared,campaignChests,focusUnlocked:campaignFocusUnlocks(cleared.map(s=>s.id),campaignChests),cars:this.db.prepare('SELECT car_id FROM owned_cars WHERE user_id=?').all(id).map(c=>c.car_id),cosmetics:avatarInventory(this.db.prepare('SELECT item_id FROM inventory WHERE user_id=?').all(id).map(c=>c.item_id))};
   }
@@ -403,7 +411,8 @@ export class Store {
       if(inserted.changes&&stage&&source==='solo'&&r.mode==='campaign'&&run.completed&&run.won){
         const cleared=this.db.prepare('SELECT * FROM campaign_progress WHERE user_id=?').all(userId);
         const {entitlement,coins}=campaignPayout(stage,cleared,run,r.campaignRules);
-        this.db.prepare('INSERT INTO campaign_progress(user_id,level_id,best_time,best_points,reward_coins,cleared_at,handling) VALUES(?,?,?,?,?,?,?) ON CONFLICT(user_id,level_id) DO UPDATE SET best_time=CASE WHEN campaign_progress.handling=excluded.handling THEN MIN(best_time,excluded.best_time) ELSE excluded.best_time END,best_points=MAX(best_points,excluded.best_points),reward_coins=MAX(reward_coins,excluded.reward_coins),handling=excluded.handling').run(userId,stage.id,finishTime,run.points,entitlement,this.now(),HANDLING_VERSION);
+        const timingVersion=campaignTimingVersion(r.campaignRules?stage:null,HANDLING_VERSION);
+        this.db.prepare('INSERT INTO campaign_progress(user_id,level_id,best_time,best_points,reward_coins,cleared_at,handling) VALUES(?,?,?,?,?,?,?) ON CONFLICT(user_id,level_id) DO UPDATE SET best_time=CASE WHEN campaign_progress.handling=excluded.handling THEN MIN(best_time,excluded.best_time) ELSE excluded.best_time END,best_points=MAX(best_points,excluded.best_points),reward_coins=MAX(reward_coins,excluded.reward_coins),handling=excluded.handling').run(userId,stage.id,finishTime,run.points,entitlement,this.now(),timingVersion);
         if(coins){this.db.prepare('UPDATE wallets SET balance=balance+? WHERE user_id=?').run(coins,userId);this.db.prepare('INSERT INTO economy_ledger VALUES(?,?,?,?,?,?)').run('reward:'+id,userId,coins,'campaign:'+stage.id,id,this.now());}
       }else if(inserted.changes){
         const coins=nonCampaignPayout(run,r);
