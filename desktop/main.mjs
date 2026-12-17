@@ -10,7 +10,10 @@ app.setName(metadata.productName);
 const dir=path.resolve(process.env.TOUGE_USER_DATA_DIR||path.join(app.getPath('appData'),'TOUGE After Hours'));
 mkdirSync(dir,{recursive:true});
 app.setPath('userData',dir);
-if(process.platform==='win32')app.setAppUserModelId('R-Dream');
+if(process.platform==='win32'){
+  app.setAppUserModelId('R-Dream');
+  app.commandLine.appendSwitch('force_high_performance_gpu');
+}
 let window,profiles,server,bridge;
 
 function onlineOrigin(){

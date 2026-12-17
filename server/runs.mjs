@@ -9,6 +9,7 @@ import {campaignRaceOptions} from '../js/campaign-formats.mjs';
 import {stockBuild,campaignPreparationIssue} from '../js/tuning.mjs';
 import {CampaignTargets} from './campaign-targets.mjs';
 import {calibrateRival,calibrationTrack} from './rival-calibration.mjs';
+import {timeAttackCatalog} from './time-attack.mjs';
 const invalidReplay=message=>Object.assign(Error(message),{status:422});
 export class Runs {
   constructor(store,{now=()=>Date.now(),targets=new CampaignTargets()}={}){this.store=store;this.now=now;this.targets=targets;this.pending=new Map();this.starting=new Set();this.busy=0;}
@@ -51,6 +52,7 @@ export class Runs {
       const options={build:user.garage[car.id]?.build||stockBuild(),mode:data.mode,manual:data.manual===true,wet:stage?conditions.wet:data.wet===true,night:stage?conditions.night:data.night!==false,focusType:user.focusType,focusEnabled:user.focusUnlocked.includes(user.focusType),
         ...courseOptions,
         ...(stage?{campaignStage:stage.id,rematch,fog:!!chapter.fog,eventKind:stage.kind,campaignRules:eventRules,...raceEvent}:{})},id=randomUUID();
+      if(options.mode==='time')options.medalTargets=timeAttackCatalog(track.id)?.[options.reverse?'reverse':'forward']?.[options.wet?'wet':'dry']??[];
       this.pending.set(id,{userId,car,track:course,options,created:this.now(),busy:false});return {id,track:track.id,options};
     };
     if(!stage)return register({});
@@ -68,7 +70,7 @@ export class Runs {
     const attempt=this.pending.get(id);if(!attempt||attempt.userId!==userId)throw Object.assign(Error('La carrera no existe, caducó o pertenece a otro piloto.'),{status:404});
     if(attempt.busy||this.busy>=2)throw Object.assign(Error('El servidor está verificando carreras. Intenta guardar de nuevo en unos segundos.'),{status:429});
     if(!Array.isArray(frames)||frames.length===0||frames.length>108400)throw invalidReplay('Registro de controles inválido.');
-    let ticks=0;for(const f of frames){if(!Array.isArray(f)||f.length!==5||!Number.isInteger(f[0])||f[0]<1||f[0]>108400||!Number.isFinite(f[1])||f[1]<-1||f[1]>1||!Number.isInteger(f[2])||f[2]<0||f[2]>15||!Number.isInteger(f[3])||f[3]<1||f[3]>5||!Number.isInteger(f[4])||f[4]<0||f[4]>3||f[4]&&f[0]!==1)throw invalidReplay('Registro de controles inválido.');ticks+=f[0];}if(ticks>108400)throw invalidReplay('Carrera demasiado larga.');
+    let ticks=0;for(const f of frames){if(!Array.isArray(f)||f.length!==5||!Number.isInteger(f[0])||f[0]<1||f[0]>108400||!Number.isFinite(f[1])||f[1]<-1||f[1]>1||!Number.isInteger(f[2])||f[2]<0||f[2]>47||!Number.isInteger(f[3])||f[3]<1||f[3]>5||!Number.isInteger(f[4])||f[4]<0||f[4]>3||f[4]&&f[0]!==1)throw invalidReplay('Registro de controles inválido.');ticks+=f[0];}if(ticks>108400)throw invalidReplay('Carrera demasiado larga.');
     const isGrid=attempt.options.eventKind==='grid',logGrid=isGrid&&process.env.NODE_ENV==='production';
     const started=performance.now();let phase='verification';
     attempt.busy=true;this.busy++;try{
@@ -89,7 +91,7 @@ export class Runs {
         }
         if(actions&2&&!repositionRace(r))throw invalidReplay('Recuperación inválida.');
         r.headlights=!!(flags&8);if(r.manual)r.gear=gear;
-        const input={steer,throttle:!!(flags&1),brake:!!(flags&2),handbrake:!!(flags&4)};
+        const input={steer,throttle:!!(flags&1),brake:!!(flags&2),handbrake:!!(flags&4),turnTap:flags&16?-1:flags&32?1:0};
         for(let i=0;i<n;i++){
           if(r.finished)throw invalidReplay('Hay controles posteriores a la meta.');
           updateRace(r,input,1/120);
@@ -100,6 +102,7 @@ export class Runs {
       if(this.now()-attempt.created+2000<r.elapsed*1000)throw Error('El tiempo de carrera no corresponde al reloj del servidor.');
       phase='database';
       if(logGrid)console.info('[race-save] writing grid',{event:attempt.options.campaignStage,simulationMs:Math.round(performance.now()-started)});
+      r.medalTargets=attempt.options.medalTargets;
       const saved=await this.store.addRun(id,userId,r);this.pending.delete(id);
       if(logGrid)console.info('[race-save] saved grid',{event:attempt.options.campaignStage,totalMs:Math.round(performance.now()-started)});
       return saved;

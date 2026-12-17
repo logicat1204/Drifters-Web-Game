@@ -7,13 +7,14 @@ import {createBossState,updateBossState} from './bosses.mjs';
 import {driveRival,createAIDriver,rivalLevel,rivalStyle,timedRivalCar} from './rival-ai.mjs';
 import {createDraft,clearDraft,updateSlipstream,draftSpeedMultiplier,SLIPSTREAM,vehiclePose,resolveVehicleContact} from './traffic.mjs';
 import {applyBuild} from './tuning.mjs';
+import {balanceCar} from './car-balance.mjs';
 import {AUTHORED_COURSES as TRACED_COURSES} from './authored-courses.mjs';
 import {ASHINOKO_COURSE} from './ashinoko-course.mjs';
 import {EXPANSION_TRACKS} from './expansion-courses.mjs';
 import {EXPANSION_PATHS} from './expansion-paths.mjs';
 import {EXPANSION_DRIVERS} from './expansion-drivers.mjs';
 import {buildAuthoredTrack} from './track-geometry.mjs';
-import {ROUND_TRIP_START,ROUND_TRIP_RIVAL,TURN_LANE_EDGE,turnaroundPath,turningAround,assistedTurn,turnLaneAmount} from './round-trip.mjs';
+import {ROUND_TRIP_START,ROUND_TRIP_RIVAL,TURN_LANE_EDGE,TURN_TIMING_SECONDS,turnaroundPath,turningAround,assistedTurn,turnLaneAmount} from './round-trip.mjs';
 const AUTHORED_COURSES={...TRACED_COURSES,...EXPANSION_PATHS,ashinoko:ASHINOKO_COURSE};
 const guestRivals=Object.fromEntries(EXPANSION_DRIVERS.map(([,id,name,car,color,level,style])=>[id,{id,name,short:name,car,color,level,style}]));
 Object.assign(RIVALS,guestRivals);
@@ -21,7 +22,7 @@ export { TRACKS, RIVALS };
 export const ALL_TRACKS=[...TRACKS,...CAMPAIGN_TRACKS,...EXPANSION_TRACKS];
 export const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 export const mix = (a, b, t) => a + (b - a) * t;
-export const HANDLING_VERSION='v10';
+export const HANDLING_VERSION='v11';
 export function steeringAngle(speed,race){
   const corner=race?.turnControl==='manual'?turnLaneAmount(race.track,race.s):0;
   return .5/(1+Math.max(0,speed)*.045)+corner*.24*clamp((17-speed)/8,0,1);
@@ -52,7 +53,7 @@ export function cornerTechnique(r,curve,handbrake=false){
 }
 export function toggleHeadlights(r){r.headlights=!r.headlights;return r.headlights;}
 export function repositionRace(r){
-  if(r.finished||r.countdown>0||r.resetCooldown>0||assistedTurn(r))return false;
+  if(r.finished||r.countdown>0||r.resetCooldown>0||r.turnTiming?.time<TURN_TIMING_SECONDS||assistedTurn(r))return false;
   cancelFocus(r);clearDraft(r);r.contactCooldown=0;
   Object.assign(r,{lateral:0,speed:0,yaw:0,yawRate:0,travelYaw:0,lateralV:0,steer:0,gripUsage:0,understeer:0,driftAssist:0,slipAngle:0,drift:0,combo:0,gear:1,rpm:1000,handbrakeDown:false,handbrakeTime:0,braking:true,collision:0,wallCooldown:0,wallContact:0,wallTouch:0,blindArmed:false,blindTime:0,resetHold:.45,resetCooldown:2,resetId:(r.resetId||0)+1});
   Object.assign(r.skill,{chain:0,intensity:0,level:0,corner:false,clean:false,quiet:0,cornerPoints:0,peak:0,award:null,flash:0});
@@ -71,8 +72,8 @@ export const CARS = [
   { id:'s2000',price:950,name:'S2000',code:'AP1',brand:'HONDA',year:'1999',drive:'FR',power:'250',weight:'1240',color:'#bf3e37',accel:14.2,max:63,grip:1.17,profile:'agile',label:'Agilidad a altas vueltas' },
   { id:'silvia',price:850,name:"SILVIA K’S",code:'S13',brand:'NISSAN',year:'1989',drive:'FR',power:'175',weight:'1120',color:'#6e9796',accel:15.0,max:67,grip:1.11,profile:'balanced',label:'Control y respuesta turbo' },
   { id:'supra',price:1300,name:'SUPRA RZ',code:'JZA80',brand:'TOYOTA',year:'1993',drive:'FR',power:'280',weight:'1490',color:'#bdc4c8',accel:16.4,max:73,grip:1.02,profile:'power',label:'El empuje del biturbo' }
-].map(car=>({...car,stats:[Math.round(car.accel/17*100),Math.round(car.grip/1.20*100),Math.round(car.max/75*100)]}));
-export const ALL_CARS=[...CARS,...EXTRA_CARS];
+].map(balanceCar);
+export const ALL_CARS=[...CARS,...EXTRA_CARS.map(balanceCar)];
 export const STARTER_CARS=CARS.slice(0,3);
 export function routeDirection(id,reverse=false){
   return AUTHORED_COURSES[id]?.closed ? (reverse?'Inverso':'Normal') : (reverse?'Subida':'Bajada');
@@ -222,9 +223,11 @@ export function createRace(car, track, opts = {}) {
 }
 function gridPose(o){return {...vehiclePose(o),id:'grid-'+o.rival.id,carId:o.car.id,steer:o.steer,headlights:o.headlights,braking:o.braking,drift:o.drift,slipAngle:o.slipAngle};}
 export function rivalCar(rival){
- const base=ALL_CARS.find(c=>c.id===rival.car)||CARS[0],style=rivalStyle(rival);
+ const car=ALL_CARS.find(c=>c.id===rival.car)||CARS[0],style=rivalStyle(rival);
  const timed=timedRivalCar(rival);
- if(timed)return {...base,...timed,color:rival.color||base.color};
+ if(timed)return {...car,...timed,color:rival.color||car.color};
+ // Campaign tuning uses the rival's preparation, independent of the dealership build.
+ const base={...car,...car.rivalSetup};
  const tune={Grip:{accel:1.15,max:1.09,grip:1,brakes:1.30},Complete:{accel:1.09,max:1.025,grip:1.04,brakes:1.16},Skiller:{accel:1.055,max:.96,grip:1.08,brakes:1.08}}[style];
  const ng=rival.ngplus;
  return {...base,accel:base.accel*tune.accel*(ng?1.22:1),max:base.max*tune.max*(ng?1.10:1),grip:base.grip*tune.grip*(ng?1.16:1),brakePower:(base.brakePower||1)*tune.brakes*(ng?1.20:1),aiWetGripRetention:.96,color:rival.color||base.color};
@@ -243,6 +246,24 @@ function stabilizeDuel(r){
     if(Number.isFinite(r.aiDriver[key]))r.aiDriver[key]=Math.round(r.aiDriver[key]*precision)/precision;
   r.draft.strength=Math.round(r.draft.strength*precision)/precision;
 }
+function stepTurnApproach(r,input,dt){
+  const {turnStart}=r.track.roundTrip;
+  const q=r.turnTiming??={start:r.s,lateral:r.lateral,yaw:r.yaw,time:0,index:0,hits:0,results:[],
+    sequence:r.track.reverse?[1,-1,1]:[-1,1,-1]};
+  if(input.turnTap&&q.index<3){
+    const hit=input.turnTap===q.sequence[q.index++];
+    q.results.push(hit);
+    q.hits+=Number(hit);
+  }
+  q.time=q.time+dt>=TURN_TIMING_SECONDS-1e-9?TURN_TIMING_SECONDS:q.time+dt;
+  const blend=q.time/TURN_TIMING_SECONDS;
+  r.s=mix(q.start,turnStart,blend*(1.35-.35*blend));
+  r.speed=(turnStart-q.start)/TURN_TIMING_SECONDS*(1.35-.7*blend);
+  r.lateral=q.lateral*(1-blend);
+  r.yaw=r.travelYaw=q.yaw*(1-blend);
+  r.yawRate=r.lateralV=r.steer=r.drift=r.slipAngle=0;
+  r.braking=true;r.throttlePressure=0;r.rpm=2000+r.speed*125;
+}
 function stepTurn(r,dt){
   const {turnStart,returnStart}=r.track.roundTrip;
   if(!r.turnEntry){
@@ -251,12 +272,16 @@ function stepTurn(r,dt){
   }
   const progress=(r.s-turnStart)/(returnStart-turnStart);
   const merge=clamp(progress*6,0,1),ease=merge*merge*(3-2*merge);
-  const speed=10-2.5*Math.sin(Math.PI*progress);
+  const hitCount=r.turnTiming?.hits;
+  const exit=clamp((progress-.65)/.35,0,1);
+  const speed=(10-2.5*Math.sin(Math.PI*progress))*
+    ([.64,.83,1,1.5][hitCount]??1)+exit*exit*([0,1,2,6][hitCount]??0);
   r.speed=mix(r.turnEntry.speed,speed,ease);
   r.lateral=r.turnEntry.lateral*(1-ease);
   r.yaw=r.travelYaw=r.turnEntry.yaw*(1-ease);
   r.yawRate=r.lateralV=r.steer=r.slipAngle=r.drift=r.driftAssist=0;
-  r.braking=progress<.5;r.throttlePressure=0;
+  r.braking=progress<.5;
+  r.throttlePressure=hitCount===3?exit:0;
   r.rpm=2000+r.speed*125;
   if(!r.manual)r.gear=1;
   r.s=Math.min(returnStart,r.s+r.speed*dt);
@@ -268,6 +293,8 @@ export function updateRace(r, input, dt, traffic=null) {
   const beforePlayer=vehiclePose(r),frameStartS=r.s;
   const duel=r.mode!=='time'&&!['trial','grid'].includes(r.eventKind);
   const roundTrip=r.track.roundTrip,turning=turningAround(r),assisted=assistedTurn(r);
+  const approach=roundTrip&&!r.aiDriver&&r.turnControl==='assisted'&&
+    r.s<roundTrip.turnStart&&r.s>=roundTrip.turnStart-40;
   if(duel&&!r.opponent){
     r.opponent=createRace(rivalCar(r.rival),r.track,{mode:'time',wet:r.wet,night:r.night,focusEnabled:false,aiDriver:r.rival,laps:r.laps,gradePhysics:r.gradePhysics,turnControl:r.turnControl});
     const start=roundTrip?{s:ROUND_TRIP_START,lateral:1.7}:campaignRivalStart();
@@ -278,7 +305,10 @@ export function updateRace(r, input, dt, traffic=null) {
   r.contactCooldown=Math.max(0,(r.contactCooldown||0)-dt);
   updateSlipstream(r,traffic||gridBefore||(r.opponent?[beforeOpponent]:[]),dt,worldAt);
   r.elapsed += dt; r.timeLeft -= dt; r.collision = Math.max(0, r.collision - dt * 2); r.wallCooldown -= dt;
-  if(assisted){
+  if(approach){
+    stepTurnApproach(r,input,dt);
+    updateFocus(r,dt,0,lateralGrip(r.car,r.wet));
+  }else if(assisted){
     stepTurn(r,dt);
     updateFocus(r,dt,0,lateralGrip(r.car,r.wet));
   }else{
@@ -399,7 +429,7 @@ export function updateRace(r, input, dt, traffic=null) {
       roundTrip.returnStart+roundTrip.turnStart-frameStartS-o.s:Infinity;
     const observed=sameLeg?sensedPlayer:{...sensedPlayer,s:o.s-200,finished:true,
       oncoming:clamp(1-Math.abs(approaching)/75,0,1)};
-    const canContact=sameLeg&&!assisted&&!assistedTurn(o);
+    const canContact=sameLeg&&!assisted&&!approach&&!assistedTurn(o);
     updateRace(o,assistedTurn(o)?{}:rivalDriverInput(observed,o,dt),dt,canContact?[beforePlayer]:[]);
     if(canContact&&turningAround(r)===turningAround(o)&&!assistedTurn(r)&&!assistedTurn(o)){
       const contact=resolveVehicleContact(r,o,beforePlayer,beforeOpponent);

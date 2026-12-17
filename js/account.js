@@ -38,6 +38,17 @@ export class AccountClient {
     document.querySelectorAll('[data-license-tab]').forEach(b=>b.onclick=()=>this.tab(b.dataset.licenseTab));
     for(const id of ['records-track','records-car','records-source','records-weather','records-day','records-transmission'])$(id).onchange=()=>this.loadRecords();
     $('records-refresh').onclick=()=>this.loadRecords();$('auth-retry').onclick=()=>this.init();
+    const nameField=$('profile-display-name');
+    const setNameEditing=editing=>{nameField.readOnly=!editing;};
+    setNameEditing(false);
+    nameField.addEventListener('click',()=>setNameEditing(true));
+    nameField.addEventListener('blur',()=>setNameEditing(false));
+    nameField.addEventListener('keydown',e=>{
+      if(e.isComposing||e.repeat||!(e.key==='Enter'||e.key==='Escape'&&!nameField.readOnly))return;
+      e.preventDefault();
+      e.stopPropagation();
+      setNameEditing(e.key==='Enter'&&nameField.readOnly);
+    });
     $('account-panel').addEventListener('keydown',e=>{if(e.target.closest('dialog[open]'))return;if(e.code==='Escape'&&this.user?.onboarded){e.stopPropagation();this.close();}if(e.key==='Tab'){const focus=[...$('account-panel').querySelectorAll('button,input,select')].filter(x=>!x.disabled&&x.getClientRects().length);if(e.shiftKey&&document.activeElement===focus[0]){e.preventDefault();focus.at(-1)?.focus();}else if(!e.shiftKey&&document.activeElement===focus.at(-1)){e.preventDefault();focus[0]?.focus();}}});
     this.desktopProfile=new DesktopProfile(this);
     this.avatarEditor=new AvatarEditor(this);this.mode('login');this.init();
@@ -154,7 +165,7 @@ export class AccountClient {
   portraitPreview(avatar,transparent=false){
     const params=new URLSearchParams(avatar);params.delete('version');if(transparent)params.set('transparent','1');return '/api/avatar/preview?'+params;
   }
-  open(first=false){if(!this.user)return;this.previousFocus=document.activeElement;$('account-panel').classList.remove('hidden');$('license-overlay').classList.remove('hidden');$('account-title').textContent=first?'TU PRIMERA LICENCIA.':'TU LICENCIA.';$('profile-username').textContent='@'+this.user.username;$('profile-display-name').value=this.user.displayName;$('profile-save').textContent=first&&!this.user.cars.length?'SIGUIENTE · ELEGIR AUTO ↗':'GUARDAR LICENCIA ↗';$('link-email-open').classList.toggle('hidden',this.user.hasEmail);this.background=this.user.licenseBackground;$('portrait-mode').value=this.user.portraitMode;this.draft=studioAvatarForProfile(this.user.avatar);this.baseDrafts={};$('profile-status').textContent=first?'Confirma tu nombre y personaliza tu retrato.':'';this.tab('profile');this.renderBackground();$('profile-display-name').focus({preventScroll:true});$('account-panel').scrollTop=0;}
+  open(first=false){if(!this.user)return;this.previousFocus=document.activeElement;$('account-panel').classList.remove('hidden');$('license-overlay').classList.remove('hidden');$('account-title').textContent=first?'TU PRIMERA LICENCIA.':'TU LICENCIA.';$('profile-username').textContent='@'+this.user.username;$('profile-display-name').value=this.user.displayName;$('profile-save').textContent=first&&!this.user.cars.length?'SIGUIENTE · ELEGIR AUTO ↗':'GUARDAR LICENCIA ↗';$('link-email-open').classList.toggle('hidden',this.user.hasEmail);this.background=this.user.licenseBackground;$('portrait-mode').value=this.user.portraitMode;this.draft=studioAvatarForProfile(this.user.avatar);this.baseDrafts={};$('profile-status').textContent=first?'Confirma tu nombre y personaliza tu retrato.':'';this.tab('profile');this.renderBackground();$('account-panel').querySelector('[data-license-tab="profile"]').focus({preventScroll:true});$('account-panel').scrollTop=0;}
   openStarter(){
     $('starter-portrait').src=this.user.portraitUrl;
     $('starter-intro').textContent=this.user.displayName+', el auto que elijas se añadirá gratis a tu garaje.';

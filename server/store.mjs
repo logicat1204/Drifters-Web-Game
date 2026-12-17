@@ -16,6 +16,7 @@ import {campaignTimingVersion} from '../js/campaign-formats.mjs';
 import {FOCUS_TYPES} from '../js/focus.mjs';
 import {emailAddress,duplicateEmail,emailAlreadyLinked,invalidCredentials} from './account-email.mjs';
 import {assertShopEra,shopCars} from './shop-cars.mjs';
+import {MEDAL_REASON,medalEntries,medalReasons} from './time-attack.mjs';
 import {cardChest,cardReceipt,cardSalePrice,checkCardSale,openCardChest} from './collectibles.mjs';
 import {saveResult} from './cloud-save.mjs';
 import {compressEvidence,seasonAt,settledBefore,seasonBounds,seasonAward,standings} from './ranked.mjs';
@@ -383,7 +384,7 @@ export class Store {
           const {avatar}=this.db.prepare('SELECT avatar FROM profiles WHERE user_id=?').get(id);
           if(!item.bases.includes(studioAvatarForProfile(JSON.parse(avatar)).base))throw Object.assign(Error('Esta prenda no está disponible para tu avatar.'),{status:409});
         }
-        if(kind==='car'&&item.era==='mf-ghost')assertShopEra(item,this.db.prepare('SELECT level_id FROM campaign_progress WHERE user_id=?').all(id).map(row=>row.level_id));
+        if(kind==='car')assertShopEra(item,this.db.prepare('SELECT level_id FROM campaign_progress WHERE user_id=?').all(id).map(row=>row.level_id));
         const golden=item.currency==='golden-keys';
         if(golden){
           if(!this.db.prepare('UPDATE ranked_wallets SET golden_keys=golden_keys-? WHERE user_id=? AND golden_keys>=?').run(item.price,id,item.price).changes)
@@ -415,7 +416,13 @@ export class Store {
         this.db.prepare('INSERT INTO campaign_progress(user_id,level_id,best_time,best_points,reward_coins,cleared_at,handling) VALUES(?,?,?,?,?,?,?) ON CONFLICT(user_id,level_id) DO UPDATE SET best_time=CASE WHEN campaign_progress.handling=excluded.handling THEN MIN(best_time,excluded.best_time) ELSE excluded.best_time END,best_points=MAX(best_points,excluded.best_points),reward_coins=MAX(reward_coins,excluded.reward_coins),handling=excluded.handling').run(userId,stage.id,finishTime,run.points,entitlement,this.now(),timingVersion);
         if(coins){this.db.prepare('UPDATE wallets SET balance=balance+? WHERE user_id=?').run(coins,userId);this.db.prepare('INSERT INTO economy_ledger VALUES(?,?,?,?,?,?)').run('reward:'+id,userId,coins,'campaign:'+stage.id,id,this.now());}
       }else if(inserted.changes){
+        let medals=0;
+        const award=this.db.prepare('INSERT OR IGNORE INTO economy_ledger VALUES(?,?,?,?,?,?)');
+        for(const medal of medalEntries(run,r.medalTargets)){
+          if(award.run(medal.id,userId,medal.coins,medal.reason,id,this.now()).changes)medals+=medal.coins;
+        }
         const coins=nonCampaignPayout(run,r);
+        if(medals)this.db.prepare('UPDATE wallets SET balance=balance+? WHERE user_id=?').run(medals,userId);
         if(coins){
           this.db.prepare('UPDATE wallets SET balance=balance+? WHERE user_id=?').run(coins,userId);
           this.db.prepare('INSERT INTO economy_ledger VALUES(?,?,?,?,?,?)').run('reward:'+id,userId,coins,source==='online'?'online':'time-attack',id,this.now());
@@ -424,11 +431,17 @@ export class Store {
       this.db.exec('COMMIT');return this.runResult(id,userId);
     }catch(error){this.db.exec('ROLLBACK');throw error;}
   }
+  claimedMedals(userId,track){
+    const reasons=medalReasons(track);
+    return this.db.prepare('SELECT reason FROM economy_ledger WHERE user_id=? AND reason IN ('+reasons.map(()=>'?').join(',')+')').all(userId,...reasons).map(row=>row.reason);
+  }
   runResult(id,userId){
     const run=this.db.prepare('SELECT * FROM runs WHERE id=? AND user_id=?').get(id,userId);if(!run)return null;
     const best=this.db.prepare('SELECT MIN(elapsed) AS time FROM runs WHERE user_id=? AND track=? AND car=? AND source=? AND mode=? AND campaign_level IS ? AND manual=? AND wet=? AND night=? AND handling=? AND build_key=? AND completed=1')
       .get(userId,run.track,run.car,run.source,run.mode,run.campaign_level,run.manual,run.wet,run.night,run.handling,run.build_key);
-    return {id,build:JSON.parse(run.vehicle_build),buildKey:run.build_key,time:run.elapsed,points:run.points,drift:run.drift,completed:!!run.completed,won:!!run.won,personalBest:best.time,stats:this.stats(userId),reward:{coins:this.db.prepare('SELECT COALESCE(SUM(delta),0) AS n FROM economy_ledger WHERE user_id=? AND run_id=?').get(userId,id).n,stage:run.campaign_level},user:this.user(userId)};
+    const entries=this.db.prepare('SELECT reason,delta FROM economy_ledger WHERE user_id=? AND run_id=?').all(userId,id);
+    const medals=entries.filter(row=>row.reason.startsWith(MEDAL_REASON)).map(row=>row.reason.split(':').at(-1));
+    return {id,build:JSON.parse(run.vehicle_build),buildKey:run.build_key,time:run.elapsed,points:run.points,drift:run.drift,completed:!!run.completed,won:!!run.won,personalBest:best.time,stats:this.stats(userId),reward:{coins:entries.reduce((sum,row)=>sum+row.delta,0),stage:run.campaign_level,medals},user:this.user(userId)};
   }
   stats(id){return this.db.prepare('SELECT COUNT(*) AS races,COALESCE(SUM(won),0) AS wins,COALESCE(SUM(points),0) AS points,COALESCE(MAX(points),0) AS bestPoints,COALESCE(MAX(drift),0) AS bestDrift FROM runs WHERE user_id=?').get(id);}
   records({userId=null,track='akina',source='solo',wet=false,night=true,manual=false,car=null,mode=null}={}){

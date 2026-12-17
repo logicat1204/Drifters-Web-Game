@@ -110,7 +110,7 @@ export function installNavigation(){
     }
     if(key!=='Tab'&&active){
       // A closed select is a menu stop. Once open, the browser owns its list.
-      if(target.matches('textarea,input:not([type=range],[type=checkbox],[type=radio],[type=file],[type=color])')||
+      if(target.matches('textarea,input:not([readonly],[type=range],[type=checkbox],[type=radio],[type=file],[type=color])')||
         target.matches('input[type=range]')&&!direction?.[1])return;
       if(screen==='replay'&&direction?.[0])return;
       if(target.closest('#main-menu-actions')&&!direction?.[0])return;

@@ -16,6 +16,7 @@ export class Workshop {
  render(){
   if(!this.car||!this.user)return;const entry=this.entry(),car=applyBuild(this.car,entry.build),maxed=Object.keys(UPGRADES).every(k=>entry.build[k]===3);
   $('workshop-coins').textContent='◈ '+this.user.coins.toLocaleString();$('workshop-car').textContent=car.code;$('workshop-brand').textContent=car.brand+' / '+car.name;$('workshop-build').textContent=t(maxed?'PREPARACIÓN AL MÁXIMO':buildLabel(entry.build));
+  const tier=$('workshop-tier');tier.dataset.tier=car.competitionTier;tier.textContent='TIER '+car.competitionTier;
   $('workshop-summary').textContent=`${Math.round(car.max*3.6)} km/h · ${t('Aceleración')} +${Math.round((car.accel/this.car.accel-1)*100)}% · ${t('Agarre')} +${Math.round((car.grip/this.car.grip-1)*100)}% · ${t('Frenada')} +${entry.build.brakes*6}%`;
   for(const b of document.querySelectorAll('[data-workshop-tab]'))b.setAttribute('aria-selected',String(b.dataset.workshopTab===this.tab));
   $('workshop-performance').classList.toggle('hidden',this.tab!=='performance');$('workshop-appearance').classList.toggle('hidden',this.tab!=='appearance');

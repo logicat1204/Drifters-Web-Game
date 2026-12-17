@@ -12,7 +12,7 @@ const cycle=(n,delta,count)=>(n+delta+count)%count;
 
 // Keep changes local until confirmation. The course, car and campaign rules
 // are still validated by the existing race launch path.
-export function openRaceBrief({track,map,car,stage,songs,current,launch,elevationChange=0,duel=null}){
+export function openRaceBrief({track,map,car,stage,songs,current,launch,elevationChange=0,duel=null,medalInfo}){
   const dialog=$('race-brief'),go=$('brief-go'),rows=$('brief-rows');
   if(dialog.open)return;
   $('brief-adjust').hidden=!!stage;
@@ -35,7 +35,7 @@ export function openRaceBrief({track,map,car,stage,songs,current,launch,elevatio
   }
   if(duel){
     entry.append(text('small',t('Rival')),text('strong',duel.rival.name+' · '+duel.rival.code));
-    conditions.textContent=t('Un semáforo. Meta en el punto de salida.');
+    conditions.textContent=t('Completa las tres flechas en 2 s para salir más rápido del giro.');
   }else if(stage?.kind==='duel'){
     const photo=document.createElement('img');
     photo.src=stage.media.driverPortrait||stage.media.portrait;photo.alt='';
@@ -52,6 +52,7 @@ export function openRaceBrief({track,map,car,stage,songs,current,launch,elevatio
   }
 
   const fields=[];
+  let redrawMedals=()=>{};
   const dots=[];
   const path=$('brief-map').querySelector('path');
   const arrow=document.createElementNS('http://www.w3.org/2000/svg','polygon');
@@ -81,9 +82,7 @@ export function openRaceBrief({track,map,car,stage,songs,current,launch,elevatio
         value.textContent=selected.name;
         value.title=selected.name;
         if(title==='Sentido')orient(field.index===1);
-        if(title==='Giro')conditions.textContent=t(field.index===1?
-          'Tú frenas y diriges el coche. Sigue la línea amarilla al girar.':
-          'El juego frena y gira por ti. El cronómetro sigue corriendo.');
+        if(title==='Sentido'||title==='Clima')redrawMedals();
       }
     };
     const arrow=delta=>{
@@ -102,7 +101,6 @@ export function openRaceBrief({track,map,car,stage,songs,current,launch,elevatio
   }
   const selectors=[];
   const duelDirection=duel?selector('Sentido',['Bajada → Subida','Subida → Bajada'].map(name=>({name:t(name)})),duel.reverse?1:0):null;
-  const turn=duel?selector('Giro',['Asistido','Manual'].map(name=>({name:t(name)})),duel.turnControl==='manual'?1:0):null;
   if(!stage){
     for(const [id,name] of [['time-direction','Sentido'],['daytime','Hora del día'],['time-weather','Clima']]){
       if(duel&&id==='time-direction')continue;
@@ -110,6 +108,30 @@ export function openRaceBrief({track,map,car,stage,songs,current,launch,elevatio
       const field=selector(name,[...select.options].map(o=>({name:o.textContent})),select.selectedIndex);
       selectors.push({select,field});
     }
+  }
+  if(medalInfo){
+    const medals=text('div','');
+    medals.className='brief-medals';
+    entry.append(medals);
+    void medalInfo.then(({targets,claimed})=>{
+      if(!targets)return;
+      redrawMedals=()=>{
+        const selection=id=>selectors.find(option=>option.select.id===id).field.index===1;
+        const reverse=selection('time-direction'),wet=selection('time-weather');
+        const route=track.id+(reverse?':reverse':'');
+        const list=targets[reverse?'reverse':'forward'][wet?'wet':'dry']||[];
+        medals.replaceChildren(...list.map(target=>{
+          const card=text('div',''),limit=target.seconds;
+          const unlocked=claimed.includes('time-attack-medal:'+route+':'+target.medal);
+          const duration=Math.floor(limit/60)+':'+(limit%60).toFixed(2).padStart(5,'0');
+          card.dataset.medal=target.medal;
+          card.append(text('small',t({bronze:'Bronce',silver:'Plata',gold:'Oro'}[target.medal])),
+            text('strong',duration),text('span',unlocked?t('Ya ganada'):'◈ +'+target.coins));
+          return card;
+        }));
+      };
+      redrawMedals();
+    }).catch(()=>{});
   }
   const music=selector('Música',songs.map((song,i)=>({name:t(song.name),default:!!stage&&i===0})),Math.max(0,songs.findIndex(song=>song.id===current.id)));
   let active=0;
@@ -126,7 +148,7 @@ export function openRaceBrief({track,map,car,stage,songs,current,launch,elevatio
       select.selectedIndex=field.index;
       select.dispatchEvent(new Event('change',{bubbles:true}));
     }
-    launch(songs[music.index],duelDirection?.index===1,turn?.index===1?'manual':'assisted');
+    launch(songs[music.index],duelDirection?.index===1);
   };
   dialog.onkeydown=event=>{
     if(event.ctrlKey||event.altKey||event.metaKey||event.isComposing)return;

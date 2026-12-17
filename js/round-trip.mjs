@@ -5,6 +5,7 @@ export const ROUND_TRIP_RIVAL={
   level:2,style:'Complete',gridPace:.972
 };
 export const TURN_LANE_EDGE=2.35;
+export const TURN_TIMING_SECONDS=2;
 
 // An arc and two merging lanes fit inside the arrival apron at either end.
 export function turnaroundPath(origin){
@@ -66,11 +67,12 @@ export function roundTripCamera(race,worldAt){
   const p=worldAt(race.track,race.s,race.lateral);
   const route=race.track.roundTrip,t=(race.s-route.turnStart)/(route.returnStart-route.turnStart);
   const anchor=route.apron,blend=Math.sin(Math.PI*t)**.85;
+  const perfect=race.turnTiming?.hits===3;
   const chaseX=p.x-Math.sin(p.heading)*8,chaseZ=p.z-Math.cos(p.heading)*8;
   const outerX=anchor.x+Math.cos(anchor.heading)*18+Math.sin(anchor.heading)*16;
   const outerZ=anchor.z-Math.sin(anchor.heading)*18+Math.cos(anchor.heading)*16;
   return {
     eye:[chaseX+(outerX-chaseX)*blend,p.y+3.6+blend*5,chaseZ+(outerZ-chaseZ)*blend],
-    target:[p.x,p.y+.85,p.z],fov:56
+    target:[p.x,p.y+.85,p.z],fov:56+(perfect?7*blend:0)
   };
 }

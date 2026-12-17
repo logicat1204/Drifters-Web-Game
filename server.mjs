@@ -24,7 +24,7 @@ export const store=await openStore();
 export const media=new MediaLibrary(root);
 export const accounts=new Accounts(store,{media,packs:cosmeticPacks});
 let onlineService;
-const types = { '.vrm':'model/gltf-binary', '.glb': 'model/gltf-binary', '.gif':'image/gif', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.m4a': 'audio/mp4', '.aac': 'audio/aac', '.flac': 'audio/flac', '.opus': 'audio/ogg', '.webm': 'audio/webm', '.ico': 'image/x-icon' };
+const types = { '.vrm':'model/gltf-binary', '.glb': 'model/gltf-binary', '.gif':'image/gif', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.m4a': 'audio/mp4', '.aac': 'audio/aac', '.flac': 'audio/flac', '.opus': 'audio/ogg', '.webm': 'audio/webm', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.otf': 'font/otf' };
 export const server = http.createServer(async (req, res) => {
   try {
     if(desktopMode&&!accounts.desktop?.allows(req)){res.writeHead(403).end();return;}

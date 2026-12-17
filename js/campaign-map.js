@@ -1,3 +1,5 @@
+import {defaultWorldPosition} from './lore-data.mjs';
+
 export function navigateTimeline(event,buttons){
  const step={ArrowLeft:-1,ArrowRight:1}[event.key],index=buttons.indexOf(event.target);
  if(index<0||!step&&event.key!=='Home'&&event.key!=='End')return;
@@ -7,11 +9,10 @@ export function navigateTimeline(event,buttons){
 }
 // Keep the rise and fall of the route while laying out stops in story order.
 const positions={akina:[22,26],akagi:[43,18],iroha:[70,14],usui:[14,46],tsukuba:[81,40],tsubaki:[27,68],odawara:[57,65],ashinoko:[39,84],manazuru:[76,84]};
-export function decorateCampaignMap(nav,selected,chapters=[],map=null){
+export function decorateCampaignMap(nav,selected,chapters=[],map=null,custom={}){
  const currentPositions=Object.fromEntries(chapters.map((chapter,index)=>{
-  const x=chapters.length===1?50:12+76*index/(chapters.length-1);
-  const y=chapter.map?.y??positions[chapter.id]?.[1]??50;
-  return [chapter.id,[x,Math.max(16,Math.min(80,y))]];
+  const resolved={...chapter,map:chapter.map||{y:positions[chapter.id]?.[1]}};
+  return [chapter.id,custom[chapter.id]||defaultWorldPosition(resolved,index,chapters.length)];
  }));
  nav.classList.add('campaign-atlas');
  for(const button of nav.querySelectorAll('[data-chapter]')){const [x,y]=currentPositions[button.dataset.chapter];button.style.left=x+'%';button.style.top=y+'%';}

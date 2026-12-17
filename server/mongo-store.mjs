@@ -10,6 +10,7 @@ import {UPGRADES,VEHICLE_PARTS,stockBuild,validateBuild} from '../js/tuning.mjs'
 import {avatarSvg,campaignPayout,chestReward,checkChapterStory,checkRecordFilters,derivePassword,hashToken,nonCampaignPayout,password,profileUpdate,runDocument,username} from './store.mjs';
 import {emailAddress,duplicateEmail,emailAlreadyLinked,invalidCredentials} from './account-email.mjs';
 import {assertShopEra,shopCars} from './shop-cars.mjs';
+import {MEDAL_REASON,medalEntries,medalReasons} from './time-attack.mjs';
 import {cardChest,cardReceipt,cardSalePrice,checkCardSale,openCardChest} from './collectibles.mjs';
 import {saveResult} from './cloud-save.mjs';
 import {compressEvidence,seasonAt,settledBefore,seasonBounds,seasonAward,standings} from './ranked.mjs';
@@ -290,7 +291,7 @@ export class MongoStore {
       if(kind==='car'&&!pilot.profile.onboarded)throw Error('Completa tu licencia y elige tu coche inicial.');
       if(owned(pilot[list],field,key))return null;
       if(item?.studio&&!item.bases.includes(studioAvatarForProfile(pilot.profile.avatar).base))throw Object.assign(Error('Esta prenda no está disponible para tu avatar.'),{status:409});
-      if(kind==='car'&&item.era==='mf-ghost')assertShopEra(item,pilot.campaign.map(row=>row.level_id));
+      if(kind==='car')assertShopEra(item,pilot.campaign.map(row=>row.level_id));
       return {[list]:[...pilot[list],{[field]:key,acquired_at:this.now()}]};
     });
   }
@@ -351,27 +352,37 @@ export class MongoStore {
       }catch(error){if(error.code!==11000||!await this.runs.findOne({_id,user_id:userId},{projection:{_id:1}}))throw error;}
     }else{
       const coins=nonCampaignPayout(run,r);
+      const medals=medalEntries(run,r.medalTargets);
       try{
-        if(coins)await this.transaction(async session=>{
+        if(coins||medals.length)await this.transaction(async session=>{
           await this.runs.insertOne({_id,...run},{session});
-          await this.pilots.updateOne({_id:userId},{$inc:{balance:coins}},{session});
-          await this.ledger.insertOne({_id:'reward:'+id,user_id:userId,delta:coins,reason:source==='online'?'online':'time-attack',run_id:id,created_at:this.now()},{session});
+          const claimed=await this.ledger.find({_id:{$in:medals.map(medal=>medal.id)}},{session,projection:{_id:1}}).toArray();
+          const awards=medals.filter(medal=>!claimed.some(entry=>entry._id===medal.id));
+          const total=awards.reduce((sum,medal)=>sum+medal.coins,coins);
+          if(total)await this.pilots.updateOne({_id:userId},{$inc:{balance:total}},{session});
+          if(coins)await this.ledger.insertOne({_id:'reward:'+id,user_id:userId,delta:coins,reason:source==='online'?'online':'time-attack',run_id:id,created_at:this.now()},{session});
+          if(awards.length)await this.ledger.insertMany(awards.map(medal=>({_id:medal.id,user_id:userId,delta:medal.coins,reason:medal.reason,run_id:id,created_at:this.now()})),{session});
         });
         else await this.runs.insertOne({_id,...run});
       }catch(error){if(error.code!==11000||!await this.runs.findOne({_id,user_id:userId},{projection:{_id:1}}))throw error;}
     }
     return source==='online'?undefined:this.runResult(id,userId);
   }
+  async claimedMedals(userId,track){
+    const rows=await this.ledger.find({user_id:userId,reason:{$in:medalReasons(track)}},{projection:{reason:1}}).toArray();
+    return rows.map(row=>row.reason);
+  }
   async runResult(id,userId){
     const run=await this.runs.findOne({_id:id,user_id:userId});
     if(!run)return null;
-    const [best,stats,[reward],user]=await Promise.all([
+    const [best,stats,entries,user]=await Promise.all([
       this.runs.findOne({...runCategory(run),completed:1},{sort:finishSort,projection:{elapsed:1}}),
-      this.stats(userId),this.ledger.aggregate([{$match:{user_id:userId,run_id:id}},{$group:{_id:null,coins:{$sum:'$delta'}}}]).toArray(),
+      this.stats(userId),this.ledger.find({user_id:userId,run_id:id},{projection:{reason:1,delta:1}}).toArray(),
       this.user(userId)
     ]);
     return {id,build:JSON.parse(run.vehicle_build),buildKey:run.build_key,time:run.elapsed,points:run.points,drift:run.drift,completed:!!run.completed,won:!!run.won,
-      personalBest:best?.elapsed??null,stats,reward:{coins:reward?.coins??0,stage:run.campaign_level},user};
+      personalBest:best?.elapsed??null,stats,reward:{coins:entries.reduce((sum,row)=>sum+row.delta,0),stage:run.campaign_level,
+        medals:entries.filter(row=>row.reason.startsWith(MEDAL_REASON)).map(row=>row.reason.split(':').at(-1))},user};
   }
   async stats(id){
     const [stats]=await this.runs.aggregate([

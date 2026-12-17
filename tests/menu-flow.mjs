@@ -21,6 +21,7 @@ const home=async()=>{await page.locator('#header .brand').click();await waitScre
 try{
   const register=await context.request.post(base+'/api/register',{data:{username:'MenuPilot24',email:'menupilot24@example.test',password:'MenuPassword24'}});assert.equal(register.status(),200);const account=await register.json();
   assert.equal((await context.request.patch(base+'/api/profile',{headers:{'X-CSRF-Token':account.csrf},data:{displayName:'Night Runner',complete:true}})).status(),200);
+  store.db.prepare('INSERT INTO campaign_progress(user_id,level_id,best_time,best_points,reward_coins,cleared_at) VALUES(?,?,0,0,0,0)').run(account.user.id,'mako-campaign');
   store.db.prepare('UPDATE wallets SET balance=? WHERE user_id=?').run(shopCars.find(car=>car.id==='s2000').price,account.user.id);store.buy(account.user.id,'car','s2000');
   store.markChapterStory(account.user.id,'akina','start');
   await page.addInitScript(()=>localStorage.setItem('touge-settings',JSON.stringify({difficulty:'easy'})));

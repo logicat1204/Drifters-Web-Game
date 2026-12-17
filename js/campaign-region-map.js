@@ -67,11 +67,16 @@ export function campaignRegionCoordinates(chapter,events,chest){
   return coordinates;
 }
 
-export function renderRegionPaths(map,chapter,events,chest){
+export function renderRegionPaths(map,chapter,events,chest,custom={}){
   const coordinates=campaignRegionCoordinates(chapter,events,chest);
+  for(const event of [...events,...(chest?[chest]:[])]){
+    const point=custom.positions?.[event.baseId||event.id];
+    if(point)coordinates.set(event.id,point);
+  }
   const backdrop=svgElement('svg',{viewBox:'0 0 1000 440',preserveAspectRatio:'none','aria-hidden':'true',class:'region-drawing'});
-  if(chapter.media.eventMap){
-    const artwork=document.createElement('img');artwork.src=chapter.media.eventMap;artwork.alt='';artwork.className='region-art';
+  const mapImage=custom.background||chapter.media?.eventMap;
+  if(mapImage){
+    const artwork=document.createElement('img');artwork.src=mapImage;artwork.alt='';artwork.className='region-art';
     map.prepend(artwork);
   }else backdrop.append(terrain(chapter));
   const buttons=[...map.querySelectorAll('[data-stage]')];

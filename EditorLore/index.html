@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>EditorLore · R-Dream</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/EditorLore/editor.css">
+  <script type="module" src="/EditorLore/editor.js"></script>
+</head>
+<body class="lore-editor">
+  <header class="editor-header">
+    <div><span>R-DREAM</span><h1>EditorLore</h1></div>
+    <button id="save" class="primary" disabled>Guardar cambios</button>
+  </header>
+  <nav class="editor-tabs" aria-label="Herramientas">
+    <button data-tab="guides" aria-pressed="true">Guías</button>
+    <button data-tab="maps" aria-pressed="false">Mapas</button>
+    <button data-tab="stories" aria-pressed="false">Historias</button>
+  </nav>
+  <p id="editor-status" role="status">Cargando el proyecto…</p>
+  <main id="workspace"></main>
+  <dialog id="guide-preview" class="lore-guide" aria-labelledby="guide-preview-text">
+    <form method="dialog">
+      <button class="lore-guide-close" aria-label="Cerrar">×</button>
+      <img alt=""><p id="guide-preview-text" class="lore-guide-text"></p>
+      <button class="start-button lore-guide-accept" autofocus>Aceptar</button>
+    </form>
+  </dialog>
+  <section id="story-preview" class="comic-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="preview-title">
+    <header><div><span id="preview-phase" class="eyebrow"></span><h2 id="preview-title"></h2></div>
+      <div><button id="preview-zoom" class="secondary-button">AMPLIAR</button><button id="preview-close" class="text-button">VOLVER ×</button></div></header>
+    <div id="preview-reader" class="comic-reader"><div id="preview-frame" class="lore-frame"></div></div>
+    <footer><div><span id="preview-page"></span><small id="preview-music"></small></div>
+      <div class="comic-navigation"><button id="preview-prev" class="secondary-button">← ANTERIOR</button>
+      <button id="preview-next" class="start-button"><span>CONTINUAR</span><span>→</span></button></div></footer>
+  </section>
+</body>
+</html>

@@ -1,0 +1,205 @@
+{
+  "rewards": { "gold": 250, "silver": 150, "bronze": 100 },
+  "routes": {
+    "akina": {
+      "forward": {
+        "dry": { "gold": 213, "silver": 233, "bronze": 257 },
+        "wet": { "gold": 232, "silver": 254, "bronze": 280 }
+      },
+      "reverse": {
+        "dry": { "gold": 215, "silver": 236, "bronze": 260 },
+        "wet": { "gold": 234, "silver": 256, "bronze": 284 }
+      }
+    },
+    "akagi": {
+      "forward": {
+        "dry": { "gold": 182, "silver": 199, "bronze": 220 },
+        "wet": { "gold": 200, "silver": 219, "bronze": 242 }
+      },
+      "reverse": {
+        "dry": { "gold": 184, "silver": 201, "bronze": 222 },
+        "wet": { "gold": 201, "silver": 220, "bronze": 243 }
+      }
+    },
+    "iroha": {
+      "forward": {
+        "dry": { "gold": 165, "silver": 180, "bronze": 199 },
+        "wet": { "gold": 180, "silver": 197, "bronze": 217 }
+      },
+      "reverse": {
+        "dry": { "gold": 168, "silver": 184, "bronze": 203 },
+        "wet": { "gold": 182, "silver": 200, "bronze": 221 }
+      }
+    },
+    "usui": {
+      "forward": {
+        "dry": { "gold": 108, "silver": 118, "bronze": 131 },
+        "wet": { "gold": 118, "silver": 129, "bronze": 143 }
+      },
+      "reverse": {
+        "dry": { "gold": 108, "silver": 118, "bronze": 131 },
+        "wet": { "gold": 118, "silver": 129, "bronze": 143 }
+      }
+    },
+    "tsukuba": {
+      "forward": {
+        "dry": { "gold": 199, "silver": 218, "bronze": 241 },
+        "wet": { "gold": 220, "silver": 240, "bronze": 266 }
+      },
+      "reverse": {
+        "dry": { "gold": 202, "silver": 221, "bronze": 244 },
+        "wet": { "gold": 222, "silver": 243, "bronze": 268 }
+      }
+    },
+    "tsubaki": {
+      "forward": {
+        "dry": { "gold": 231, "silver": 252, "bronze": 279 },
+        "wet": { "gold": 253, "silver": 277, "bronze": 307 }
+      },
+      "reverse": {
+        "dry": { "gold": 234, "silver": 256, "bronze": 283 },
+        "wet": { "gold": 257, "silver": 281, "bronze": 311 }
+      }
+    },
+    "atami": {
+      "forward": {
+        "dry": { "gold": 207, "silver": 226, "bronze": 250 },
+        "wet": { "gold": 214, "silver": 235, "bronze": 259 }
+      },
+      "reverse": {
+        "dry": { "gold": 213, "silver": 233, "bronze": 258 },
+        "wet": { "gold": 220, "silver": 241, "bronze": 266 }
+      }
+    },
+    "odawara": {
+      "forward": {
+        "dry": { "gold": 128, "silver": 140, "bronze": 155 },
+        "wet": { "gold": 140, "silver": 153, "bronze": 169 }
+      },
+      "reverse": {
+        "dry": { "gold": 128, "silver": 140, "bronze": 155 },
+        "wet": { "gold": 140, "silver": 153, "bronze": 169 }
+      }
+    },
+    "ashinoko": {
+      "forward": {
+        "dry": { "gold": 175, "silver": 191, "bronze": 211 },
+        "wet": { "gold": 190, "silver": 208, "bronze": 230 }
+      },
+      "reverse": {
+        "dry": { "gold": 174, "silver": 191, "bronze": 211 },
+        "wet": { "gold": 190, "silver": 208, "bronze": 230 }
+      }
+    },
+    "manazuru": {
+      "forward": {
+        "dry": { "gold": 112, "silver": 122, "bronze": 135 },
+        "wet": { "gold": 122, "silver": 134, "bronze": 148 }
+      },
+      "reverse": {
+        "dry": { "gold": 112, "silver": 123, "bronze": 136 },
+        "wet": { "gold": 123, "silver": 135, "bronze": 149 }
+      }
+    },
+    "myogi": {
+      "forward": {
+        "dry": { "gold": 181, "silver": 198, "bronze": 219 },
+        "wet": { "gold": 199, "silver": 217, "bronze": 240 }
+      },
+      "reverse": {
+        "dry": { "gold": 183, "silver": 201, "bronze": 222 },
+        "wet": { "gold": 201, "silver": 220, "bronze": 243 }
+      }
+    },
+    "momiji": {
+      "forward": {
+        "dry": { "gold": 176, "silver": 192, "bronze": 212 },
+        "wet": { "gold": 194, "silver": 212, "bronze": 235 }
+      },
+      "reverse": {
+        "dry": { "gold": 179, "silver": 196, "bronze": 217 },
+        "wet": { "gold": 198, "silver": 217, "bronze": 239 }
+      }
+    },
+    "nanamagari": {
+      "forward": {
+        "dry": { "gold": 146, "silver": 160, "bronze": 176 },
+        "wet": { "gold": 159, "silver": 175, "bronze": 193 }
+      },
+      "reverse": {
+        "dry": { "gold": 148, "silver": 162, "bronze": 179 },
+        "wet": { "gold": 162, "silver": 177, "bronze": 196 }
+      }
+    },
+    "nagao": {
+      "forward": {
+        "dry": { "gold": 184, "silver": 201, "bronze": 222 },
+        "wet": { "gold": 202, "silver": 222, "bronze": 245 }
+      },
+      "reverse": {
+        "dry": { "gold": 187, "silver": 204, "bronze": 226 },
+        "wet": { "gold": 205, "silver": 224, "bronze": 248 }
+      }
+    },
+    "happogahara": {
+      "forward": {
+        "dry": { "gold": 175, "silver": 192, "bronze": 212 },
+        "wet": { "gold": 193, "silver": 212, "bronze": 234 }
+      },
+      "reverse": {
+        "dry": { "gold": 178, "silver": 195, "bronze": 215 },
+        "wet": { "gold": 196, "silver": 215, "bronze": 237 }
+      }
+    },
+    "sadamine": {
+      "forward": {
+        "dry": { "gold": 185, "silver": 202, "bronze": 224 },
+        "wet": { "gold": 203, "silver": 223, "bronze": 246 }
+      },
+      "reverse": {
+        "dry": { "gold": 187, "silver": 205, "bronze": 227 },
+        "wet": { "gold": 206, "silver": 225, "bronze": 249 }
+      }
+    },
+    "turnpike": {
+      "forward": {
+        "dry": { "gold": 196, "silver": 214, "bronze": 237 },
+        "wet": { "gold": 211, "silver": 231, "bronze": 256 }
+      },
+      "reverse": {
+        "dry": { "gold": 202, "silver": 221, "bronze": 244 },
+        "wet": { "gold": 216, "silver": 237, "bronze": 262 }
+      }
+    },
+    "enna": {
+      "forward": {
+        "dry": { "gold": 149, "silver": 163, "bronze": 180 },
+        "wet": { "gold": 162, "silver": 178, "bronze": 196 }
+      },
+      "reverse": {
+        "dry": { "gold": 151, "silver": 166, "bronze": 183 },
+        "wet": { "gold": 165, "silver": 181, "bronze": 200 }
+      }
+    },
+    "tsuchisaka": {
+      "forward": {
+        "dry": { "gold": 174, "silver": 191, "bronze": 211 },
+        "wet": { "gold": 192, "silver": 210, "bronze": 232 }
+      },
+      "reverse": {
+        "dry": { "gold": 177, "silver": 194, "bronze": 215 },
+        "wet": { "gold": 195, "silver": 213, "bronze": 236 }
+      }
+    },
+    "yabitsu": {
+      "forward": {
+        "dry": { "gold": 167, "silver": 183, "bronze": 203 },
+        "wet": { "gold": 183, "silver": 200, "bronze": 221 }
+      },
+      "reverse": {
+        "dry": { "gold": 170, "silver": 186, "bronze": 206 },
+        "wet": { "gold": 186, "silver": 203, "bronze": 224 }
+      }
+    }
+  }
+}

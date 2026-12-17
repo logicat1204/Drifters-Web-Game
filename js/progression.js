@@ -7,8 +7,15 @@ import {canViewStory,chestAvailable,eventAvailable,eventCleared,worldSeasonAvail
 import {FOCUS_TYPES} from './focus.mjs';
 import {campaignPreparationIssue,buildKey} from './tuning.mjs';
 import {CAMPAIGN_WORLDS,INITIAL_D_REGIONS,WORLD_DESTINATIONS} from './campaign-worlds.mjs';
+import {paintLorePage} from './lore-view.js';
+import {CAR_PROFILES} from './sim.mjs';
 const $=id=>document.getElementById(id);
 const node=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;};
+function styleBadge(car){
+  const badge=node('span','style-mark',CAR_PROFILES[car.profile].name);
+  badge.dataset.profile=car.profile;
+  return badge;
+}
 const duration=seconds=>Math.floor(seconds/60)+':'+String(Math.floor(seconds%60)).padStart(2,'0');
 const targetDuration=seconds=>{
   const centiseconds=Math.round(seconds*100);
@@ -177,7 +184,9 @@ export class ProgressionClient {
       };
       return button;
     }));
-    decorateCampaignMap(nav,chapter.id,chapters.map(c=>({...c,map:WORLD_DESTINATIONS[c.id]})),this.rootCatalog.worldMedia?.[this.world.id]?.map);
+    const custom=this.rootCatalog.loreMaps?.['world:'+this.world.id];
+    decorateCampaignMap(nav,chapter.id,chapters.map(c=>({...c,map:WORLD_DESTINATIONS[c.id]})),
+      custom?.background||this.rootCatalog.worldMedia?.[this.world.id]?.map,custom?.positions);
     this.destinationDetail(chapter);
   }
   destinationDetail(chapter){
@@ -270,7 +279,7 @@ export class ProgressionClient {
       };
       list.append(button);
     }
-    renderRegionPaths(list,chapter,events,chest);
+    renderRegionPaths(list,chapter,events,chest,this.rootCatalog.loreMaps?.['region:'+chapter.id]);
     const stage=events.find(item=>item.id===this.selected)||(chest&&chest.id===this.selected?chest:events[0]);
     this.selected=stage.id;
     this.renderEvent(stage);
@@ -394,18 +403,30 @@ export class ProgressionClient {
     if(stage.chapterStory){$('comic-eyebrow').textContent='CRÓNICAS DE LA MONTAÑA / '+(phase==='end'?'EPÍLOGO DE CAMPAÑA':'PRÓLOGO DE CAMPAÑA');$('comic-cancel').textContent='VOLVER ×';}const song=phase==='end'?stage.media.narrativeEnd:stage.media.narrativeStart;$('comic-music').textContent=song?'♫ '+song.name:'LECTURA SIN MÚSICA';this.callbacks.storyAudio?.(song);this.renderComic();$('comic-next').focus();return true;
   }
   renderComic(){
-    const image=$('comic-image'),token=this.storyPageToken=(this.storyPageToken||0)+1;
+    const page=this.storyPages[this.page],dialogue=typeof page==='object'&&!page.lore;
+    const reader=$('comic-reader'),original=$('comic-image');
+    let frame=reader.querySelector('.lore-frame');
+    if(!frame){frame=node('div','lore-frame');reader.prepend(frame);}
+    frame.hidden=!page.lore;
+    original.classList.toggle('hidden',!!page.lore);
+    if(!page.lore)frame.loreObserver?.disconnect();
+    const image=page.lore?paintLorePage(frame,page,{player:this.user.displayName}):original;
+    const token=this.storyPageToken=(this.storyPageToken||0)+1;
     const sound=this.introStage.media[this.storyPhase==='end'?'storySoundsEnd':'storySoundsStart']?.[this.page];
     this.callbacks.storyPage?.(null);
     image.classList.remove('comic-arriving');
-    image.onload=()=>{
+    const arrived=()=>{
       if(!this.comicOpen||token!==this.storyPageToken)return;
       image.classList.remove('comic-arriving');
       requestAnimationFrame(()=>{if(this.comicOpen&&token===this.storyPageToken)image.classList.add('comic-arriving');});
       this.callbacks.storyPage?.(sound||null);
     };
     image.onerror=()=>{if(token===this.storyPageToken)$('comic-page').textContent+=' · Página no disponible. Puedes continuar.';};
-    const page=this.storyPages[this.page],dialogue=typeof page==='object';$('comic-reader').classList.toggle('dialogue-scene',dialogue);$('comic-dialogue').textContent=dialogue?page.text.replaceAll('{player}',this.user.displayName):'';$('comic-dialogue').classList.toggle('hidden',!dialogue);image.src=dialogue?page.image:page;
+    if(page.lore)image.addEventListener('load',arrived,{once:true});
+    else{image.onload=arrived;image.src=dialogue?page.image:page;}
+    reader.classList.toggle('dialogue-scene',dialogue);
+    $('comic-dialogue').textContent=dialogue?page.text.replaceAll('{player}',this.user.displayName):'';
+    $('comic-dialogue').classList.toggle('hidden',!dialogue);
     image.alt=`Página ${this.page+1} de ${this.storyPhase==='end'?'la victoria':'la introducción'} de ${this.introStage.name}`;
     $('comic-page').textContent=`${this.storyPhase==='end'?'DESENLACE':'PRÓLOGO'} / ${this.page+1} DE ${this.storyPages.length}`;
     $('comic-prev').disabled=this.page===0;
@@ -444,7 +465,7 @@ export class ProgressionClient {
     this.renderShop();
   }
   backShop(){if(!this.shopSection)return false;this.selectShopSection(null);$('shop-sections').querySelector('button').focus();return true;}
-  dealerCars(){return (this.shop?.cars||[]).filter(car=>car.era===(this.dealerEra||'initial-d')).sort((a,b)=>(a.dealerOrder||0)-(b.dealerOrder||0));}
+  dealerCars(){return (this.shop?.cars||[]).filter(car=>car.era===(this.dealerEra||'initial-d'));}
   stepDealer(delta){
     const cars=this.dealerCars();
     if(!cars.length)return;
@@ -466,8 +487,11 @@ export class ProgressionClient {
     grid.replaceChildren(...cars.map(item=>{
       const button=node('button','dealer-car');
       button.dataset.item=item.id;
+      button.dataset.tier=item.competitionTier;
       button.setAttribute('aria-pressed',String(item.id===car.id));
-      button.append(node('b','',item.code),node('small','',this.owns(item)?'EN TU GARAJE':'◈ '+item.price.toLocaleString()));
+      const badges=node('div','car-card-badges');
+      badges.append(node('small','tier-mark','TIER '+item.competitionTier),styleBadge(item));
+      button.append(node('b','',item.code),badges,node('small','',this.owns(item)?'EN TU GARAJE':'◈ '+item.price.toLocaleString()));
       button.onclick=()=>{this.dealerItem=item.id;this.renderDealer();};
       return button;
     }));
@@ -477,14 +501,26 @@ export class ProgressionClient {
       selected.focus({preventScroll:true});
     }
     if(selected.getClientRects().length)grid.scrollLeft=selected.offsetLeft-(grid.clientWidth-selected.offsetWidth)/2;
-    const style=car.profile==='agile'?'Skiller':car.profile==='power'?'Grip':'Balance';
-    $('dealer-name').replaceChildren(node('small','eyebrow',car.brand+' / '+car.year),node('h2','',car.code),node('p','',car.name),node('p','dealer-description',style+' · '+t(car.label)));
+    $('dealer-name').replaceChildren(node('small','eyebrow',car.brand+' / '+car.year),node('h2','',car.code),
+      node('p','',car.name),styleBadge(car),node('p','dealer-description',t(car.label)));
     const stats=$('dealer-stats'),owned=this.owns(car);
+    stats.dataset.tier=car.competitionTier;
     stats.replaceChildren(node('small','eyebrow','PRESTACIONES DE SERIE'));
-    for(const [label,value] of [['Potencia',car.power+' CV'],['Peso',car.weight+' kg'],['Tracción',car.drive],['Velocidad máxima',Math.round(car.max*3.6)+' km/h'],['Categoría',car.competitionTier||1]]){
+    stats.append(node('b','tier-mark','TIER '+car.competitionTier+' · '+car.stats.reduce((sum,points)=>sum+points,0)));
+    for(const [index,label] of ['Aceleración','Curvas','Velocidad punta'].entries()){
+      const row=node('div','dealer-stat dealer-stat-meter');
+      const track=node('div','stat-track'),fill=node('i');
+      track.setAttribute('aria-hidden','true');
+      fill.style.setProperty('--stat-score',car.stats[index]);
+      track.append(fill);
+      row.append(node('span','',t(label)),node('b','',car.stats[index]),track);
+      stats.append(row);
+    }
+    for(const [label,value] of [['Potencia',car.power+' CV'],['Peso',car.weight+' kg'],['Tracción',car.drive]]){
       const row=node('div','dealer-stat');row.append(node('span','',label),node('b','',value));stats.append(row);
     }
-    if(car.competitionTier===3)stats.append(node('p','dealer-description','Apto para NG+ con motor, chasis y frenos al máximo.'));
+    if(car.competitionTier>=3)stats.append(node('p','dealer-description','Apto para NG+ con motor, chasis y frenos al máximo.'));
+    if(car.lockedReason&&!owned)stats.append(node('p','dealer-description',t(car.lockedReason)));
     stats.append(node('b','shop-detail-price',owned?'✓ EN TU GARAJE':'◈ '+car.price.toLocaleString()),this.shopButton(car));
     if($('shop').getClientRects().length)this.callbacks.preview(car);
   }
@@ -528,9 +564,9 @@ export class ProgressionClient {
     const owned=this.owns(item),golden=item.currency==='golden-keys';
     const funds=golden?(this.shop.goldenKeys||0):this.user.coins;
     const button=node('button','start-button full',owned?(item.kind==='music'?'SELECCIONAR CANCIÓN':'EQUIPAR'):
-      funds<item.price?(golden?'LLAVES INSUFICIENTES':'MONEDAS INSUFICIENTES'):'COMPRAR');
+      item.lockedReason?t('Bloqueado'):funds<item.price?(golden?'LLAVES INSUFICIENTES':'MONEDAS INSUFICIENTES'):'COMPRAR');
     button.id='shop-buy';
-    button.disabled=!owned&&funds<item.price;
+    button.disabled=!owned&&(!!item.lockedReason||funds<item.price);
     button.onclick=()=>owned?this.equip(item):this.buy(item);
     return button;
   }

@@ -1,5 +1,11 @@
 # Recursos de campaña
 
+## Medallas de Time Attack
+
+Edita [time-attack.json](../assets/time-attack.json). En `routes`, cada pista tiene los sentidos `forward` y `reverse`, con marcas `dry` y `wet`. Para cada combinación, escribe en segundos el tiempo de `gold`, `silver` y `bronze`, del más rápido al más lento. En `rewards` puedes ajustar las monedas de cada medalla.
+
+Los premios se suman al pago habitual de la carrera. Cada perfil cobra una sola vez por medalla, pista y sentido. Seco y lluvia tienen marcas propias y comparten el premio. Si consigues oro en el primer intento, cobras también las medallas de plata y bronce. Las marcas editadas se aplican cuando abres una ficha o empiezas un intento nuevo.
+
 **Campaña completa:** cada carpeta admite también `_chapter/story_start/`, `_chapter/story_end/`, `_chapter/narrative_music_start/` y `_chapter/narrative_music_end/`. Son el prólogo y epílogo de toda la campaña; las carpetas de rivales continúan independientes. Se incluyen páginas iniciales reemplazables. Consulta [la guía de capítulos](../docs/AUDIO-LLUVIA-PAQUETES-CAMPANAS.md).
 
 Cada rival tiene su propia carpeta: `campaign_files/<capítulo>/<rival>/`. Los identificadores y nombres de los 24 rivales están en [index.json](index.json).

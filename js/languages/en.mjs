@@ -46,6 +46,15 @@ Etapas|Stages
 Rival|Rival
 Rivales|Rivals
 Tiempo objetivo|Target time
+Medallas ganadas|Medals earned
+Bronce|Bronze
+Plata|Silver
+Oro|Gold
+Ya ganada|Already earned
+Completa Usui para comprar este auto.|Clear Usui to buy this car.
+Completa Tsukuba para comprar este auto.|Clear Tsukuba to buy this car.
+Completa Ashinoko para comprar este auto.|Clear Ashinoko to buy this car.
+Completa Manazuru para comprar este auto.|Clear Manazuru to buy this car.
 Preparar carrera|Race setup
 Canción predeterminada|Default track
 Hora del día|Time of day
@@ -59,6 +68,11 @@ Subida → Bajada|Uphill → Downhill
 Giro asistido|Assisted turnaround
 Giro manual|Manual turnaround
 Giro|Turnaround
+Cambio de sentido|Turnaround
+Completa las tres flechas en 2 s para salir más rápido del giro.|Hit all three arrows in 2 s for a faster turnaround exit.
+¡Excelente giro!|Excellent turn!
+Giro regular|Fair turn
+Mal giro|Poor turn
 Asistido|Assisted
 Tú frenas y diriges el coche. Sigue la línea amarilla al girar.|Brake and steer the car yourself. Follow the yellow line through the turn.
 El juego frena y gira por ti. El cronómetro sigue corriendo.|The game brakes and turns for you. The clock keeps running.

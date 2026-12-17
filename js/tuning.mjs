@@ -26,7 +26,7 @@ export const buildKey=b=>{const x=validateBuild(b);return `M${x.engine}-C${x.cha
 export const buildLabel=b=>{const x=validateBuild(b);return x.engine+x.chassis+x.brakes===0?'DE SERIE':buildKey(x);};
 export function campaignPreparationIssue(stage,car,build={}){
  if(!stage?.ngplus)return null;
- if((car?.competitionTier||1)<3)return 'NG+ exige un coche de competición (categoría 3). Consíguelo en la tienda y prepáralo en el garaje.';
+ if((car?.competitionTier||1)<3)return 'NG+ exige un coche de competición (categoría 3 o 4). Consíguelo en la tienda y prepáralo en el garaje.';
  const b=validateBuild(build);
  return b.engine===3&&b.chassis===3&&b.brakes===3?null:'NG+ exige motor, chasis/neumáticos y frenos al nivel 3. Completa la preparación en el garaje.';
 }

@@ -20,8 +20,11 @@ import {ROUND_TRIP_START} from '../js/round-trip.mjs';
 import {EXPANSION_TRACKS,COURSE_REFERENCE_ROOT} from '../js/expansion-courses.mjs';
 import {ALL_CARS,ALL_TRACKS,raceFinishDistance} from '../js/sim.mjs';
 import {CAMPAIGN_WORLDS} from '../js/campaign-worlds.mjs';
+import {loreStoryKey} from '../js/lore-data.mjs';
+import {applyLoreStory,readLore} from './lore.mjs';
 import {FOCUS_TYPES} from '../js/focus.mjs';
-import {mfGhostDealerOpen,shopCars} from './shop-cars.mjs';
+import {mfGhostDealerOpen,shopCarLock,shopCars} from './shop-cars.mjs';
+import {timeAttackCatalog} from './time-attack.mjs';
 import {cardCatalog,cardChest} from './collectibles.mjs';
 import {checkCloudSave,MAX_SAVE_BODY} from './cloud-save.mjs';
 import {readLocalLoadout} from './online-loadout.mjs';
@@ -130,7 +133,7 @@ export class Accounts {
         const user=p==='/api/register'?await this.store.register(data.username,data.password,emailAddress(data.email)):await this.store.login(data.email??data.username,data.password);
         const session=await this.store.createSession(user.id);this.cookie(req,res,session.token,data.remember!==false);json(res,200,{user,csrf:session.csrf});return true;
       }
-      const routes=['/api/logout','/api/profile','/api/profile/email','/api/profile/photo','/api/records','/api/records/me','/api/rankings','/api/rooms','/api/runs/start','/api/runs/finish','/api/campaign','/api/campaign/story','/api/campaign/chest','/api/shop','/api/shop/buy','/api/garage','/api/garage/upgrade','/api/garage/buy','/api/garage/customize','/api/collectibles','/api/collectibles/favorite','/api/collectibles/sell','/api/shop/card-chest','/api/ranked'];if(!routes.includes(p))return false;
+      const routes=['/api/logout','/api/profile','/api/profile/email','/api/profile/photo','/api/records','/api/records/me','/api/rankings','/api/rooms','/api/runs/start','/api/runs/finish','/api/time-attack','/api/campaign','/api/campaign/story','/api/campaign/chest','/api/shop','/api/shop/buy','/api/garage','/api/garage/upgrade','/api/garage/buy','/api/garage/customize','/api/collectibles','/api/collectibles/favorite','/api/collectibles/sell','/api/shop/card-chest','/api/ranked'];if(!routes.includes(p))return false;
       const localLoadout=['/api/rooms','/api/ranked'].includes(p)&&req.headers['x-touge-loadout'];
       const s=await this.require(req,!localLoadout&&['/api/rooms','/api/runs/start','/api/runs/finish','/api/collectibles/favorite','/api/collectibles/sell','/api/shop/card-chest','/api/ranked'].includes(p));
       if(localLoadout){
@@ -163,6 +166,7 @@ export class Accounts {
         json(res,200,{user:await this.store.setPhoto(s.user.id,bytes,'image/'+match[1])});return true;
       }
       if(p==='/api/campaign'&&req.method==='GET'){
+        const lore=await readLore().catch(()=>({}));
         const seasons=await Promise.all(CAMPAIGN_SEASONS.map(async season=>{
           const alternate=season.id==='dry'?undefined:season.id;
           const chapters=await Promise.all(CAMPAIGN_CHAPTERS.map(async chapter=>({
@@ -177,6 +181,7 @@ export class Accounts {
             const related={'kai-nagao':'kai-campaign','keisuke-enna':'keisuke-project'}[base];
             const legacy=campaignMedia.stages[base]||{portrait:supplied||campaignMedia.stages[related]?.portrait||chapter.media.portrait};
             const media=await this.media.stageMedia({...stage,season:alternate},legacy,locale);
+            for(const phase of ['start','end'])applyLoreStory(media,lore.stories?.[loreStoryKey(stage,locale,phase)],phase);
             const customPortrait=media.portraits[base]||Object.values(media.portraits)[0];
             media.portrait=customPortrait||media.portrait;
             media.driverPortrait=customPortrait||supplied||campaignMedia.stages[base]?.portrait||campaignMedia.stages[related]?.portrait||null;
@@ -192,7 +197,7 @@ export class Accounts {
           },locale)]));
           return {...season,chapters,stages,worldStories:Object.fromEntries(stories)};
         }));
-        json(res,200,{...seasons[0],seasons,chests:CAMPAIGN_CHESTS,worldMedia:await this.media.worldCovers(CAMPAIGN_WORLDS,locale),focusTypes:FOCUS_TYPES,user:s.user});return true;
+        json(res,200,{...seasons[0],seasons,chests:CAMPAIGN_CHESTS,loreMaps:lore.maps||{},worldMedia:await this.media.worldCovers(CAMPAIGN_WORLDS,locale),focusTypes:FOCUS_TYPES,user:s.user});return true;
       }
       if(p==='/api/campaign/story'&&req.method==='POST'){const data=await jsonBody(req);json(res,200,{user:await this.store.markChapterStory(s.user.id,data.chapter,data.phase)});return true;}
       if(p==='/api/campaign/chest'&&req.method==='POST'){const data=await jsonBody(req);json(res,200,await this.store.claimCampaignChest(s.user.id,data.id));return true;}
@@ -200,7 +205,9 @@ export class Accounts {
         const songs=(await this.media.shopSongs()).map(({absolute,url,...song})=>({...song,url:s.user.music.includes(song.id)?url:null}));
         const cosmetics=STUDIO_SHOP.filter(item=>item.bases.includes(s.user.avatar.base))
           .map(item=>({...item,name:locale==='en'?item.nameEn:item.name}));
-        json(res,200,{cars:shopCars,mfGhostOpen:mfGhostDealerOpen(s.user.campaign.map(row=>row.id)),cosmetics,songs,user:s.user,goldenKeys:await this.store.goldenKeys(s.user.id)});return true;
+        const cleared=s.user.campaign.map(row=>row.id);
+        const cars=shopCars.map(car=>({...car,lockedReason:s.user.cars.includes(car.id)?null:shopCarLock(car,cleared)}));
+        json(res,200,{cars,mfGhostOpen:mfGhostDealerOpen(cleared),cosmetics,songs,user:s.user,goldenKeys:await this.store.goldenKeys(s.user.id)});return true;
       }
       if(p==='/api/shop/buy'&&req.method==='POST'){
         this.throttle(req,'buy',60,60000);
@@ -239,6 +246,11 @@ export class Accounts {
       if(p==='/api/rankings'&&req.method==='GET'){const q=url.searchParams,filters={track:q.get('track')||'akina',source:'solo',mode:'time',wet:q.get('wet')==='1',night:q.get('night')!=='0',manual:q.get('manual')==='1',car:q.get('car')||null},records=await this.store.records(filters),personal=(await this.store.records({...filters,userId:s.user.id}))[0]||null;json(res,200,{records:records.map((r,i)=>({...r,rank:i+1})),personal:personal?{...personal,rank:records.findIndex(r=>r.userId===s.user.id)+1||null}:null,filters});return true;}
       if(p==='/api/records'&&req.method==='GET'){const q=url.searchParams;json(res,200,{records:await this.store.records({track:q.get('track')||'akina',source:q.get('source')||'solo',car:q.get('car')||null,wet:q.get('wet')==='1',night:q.get('night')!=='0',manual:q.get('manual')==='1',userId:q.get('mine')==='1'?s.user.id:null})});return true;}
       if(p==='/api/rooms'&&req.method==='GET'){json(res,200,{rooms:online.rooms.publicRooms()});return true;}
+      if(p==='/api/time-attack'&&req.method==='GET'){
+        const track=url.searchParams.get('track');
+        if(!ALL_TRACKS.some(course=>course.id===track))throw Object.assign(Error('Pista inválida.'),{status:400});
+        json(res,200,{targets:timeAttackCatalog(track),claimed:await this.store.claimedMedals(s.user.id,track)});return true;
+      }
       if(p==='/api/runs/start'&&req.method==='POST'){this.throttle(req,'start',40,60000);json(res,200,await this.runs.start(s.user.id,{...await jsonBody(req),campaignRules:true}));return true;}
       if(p==='/api/runs/finish'&&req.method==='POST'){this.throttle(req,'finish',12,60000);const data=await jsonBody(req,4*1024*1024,{allowGzip:true});json(res,200,await this.runs.submit(s.user.id,data.id,data.frames));return true;}
       throw fail('Método no permitido.',405);

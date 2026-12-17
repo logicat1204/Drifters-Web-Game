@@ -43,7 +43,14 @@ export function drawNavigation(canvas,track,race){
   const ctx=canvas.getContext('2d'),view=minimapView(track,race,width,height);
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,width,height);
   ctx.save();ctx.beginPath();ctx.rect(0,0,width,height);ctx.clip();
-  ctx.fillStyle='#08121bdd';ctx.fillRect(0,0,width,height);
+  const screen=ctx.createRadialGradient(width/2,height*.6,0,width/2,height*.6,height*.7);
+  screen.addColorStop(0,'#19344be8');screen.addColorStop(1,'#0b0d1be8');
+  ctx.fillStyle=screen;ctx.fillRect(0,0,width,height);
+  const spacing=height/6;
+  ctx.beginPath();
+  for(let x=width/2%spacing;x<width;x+=spacing){ctx.moveTo(x,0);ctx.lineTo(x,height);}
+  for(let y=spacing;y<height;y+=spacing){ctx.moveTo(0,y);ctx.lineTo(width,y);}
+  ctx.lineWidth=1;ctx.strokeStyle='#9bdfff26';ctx.stroke();
   const path=points=>{ctx.beginPath();for(const [i,p]of points.entries())if(i===0)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y);};
   ctx.lineCap='round';ctx.lineJoin='round';
   path(view.points);ctx.lineWidth=9;ctx.strokeStyle='#000b';ctx.stroke();
@@ -63,6 +70,5 @@ export function drawNavigation(canvas,track,race){
   ctx.beginPath();ctx.moveTo(0,-r*1.25);ctx.lineTo(r*.85,r);ctx.lineTo(0,r*.5);ctx.lineTo(-r*.85,r);ctx.closePath();
   ctx.lineWidth=4;ctx.strokeStyle='#050b12';ctx.stroke();ctx.fillStyle='#79c6ff';ctx.fill();ctx.lineWidth=1.3;ctx.strokeStyle='#fff';ctx.stroke();ctx.restore();
   ctx.font='bold 8px monospace';ctx.textAlign='center';ctx.textBaseline='top';ctx.fillStyle='#c9eaff';ctx.fillText('TÚ',player.x,player.y+r+4);
-  ctx.font='8px monospace';ctx.textAlign='left';ctx.fillStyle='#b8c6cf';ctx.fillText('PRÓXIMOS '+Math.round(height*.7/view.scale)+' m',6,6);
   ctx.restore();
 }
