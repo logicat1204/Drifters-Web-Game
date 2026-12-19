@@ -369,7 +369,8 @@ export function updateRace(r, input, dt, traffic=null) {
   if (!r.manual) { while (r.gear < 5 && speed > gearMax[r.gear] * .91) r.gear++; while (r.gear > 1 && speed < gearMax[r.gear - 1] * .72) r.gear--; }
   const accel = r.car.accel * Math.max(.15, 1 - speed / (maxSpeed * 1.13))*(concentrating?power.acceleration:1)*(counter?.acceleration||1);
   const overrev = r.manual && speed > gearMax[r.gear] ? 0 : 1;
-  const handbrakeDrag=handbrake?(r.handbrakeTime<=.18?6:profile.handbrakeDrag):0;
+  const handbrakeTapDrag=r.car.profile==='agile'?4:6;
+  const handbrakeDrag=handbrake?(r.handbrakeTime<=.18?handbrakeTapDrag:profile.handbrakeDrag):0;
   const slideLoss=profile.slideLoss*(1-technique*.45)*(r.aiDriver?.style==='Skiller'?1-r.aiDriver.level*.08:1);
   const driveForce=ai?throttle*(accel*overrev+1.05)-1.05:input.throttle&&!braking?accel*overrev:-1.05;
   if(r.gradePhysics){

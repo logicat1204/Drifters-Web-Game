@@ -1,8 +1,8 @@
 {
   "style": "Skiller",
   "targetTimeSec": {
-    "dry": 113,
-    "rain": 114,
+    "dry": 101,
+    "rain": 108,
     "ngplus": 110
   }
 }

@@ -1,7 +1,7 @@
 {
   "style": "Balance",
   "targetTimeSec": {
-    "dry": 189,
+    "dry": 167,
     "rain": 171,
     "ngplus": 156
   }
