@@ -70,7 +70,10 @@ export function createTrackside(track,g,{profile,stamp,emit,point,place,inc,ligh
     const [x,z]=corners[j],[xx,zz]=corners[(j+1)%4];
     g.quad(local(x,0,z),local(xx,0,zz),local(xx,-2,zz),local(x,-2,z),'#53595a');
    }
-   if(kind==='konbini'||kind==='ramen_shop')lights.push({x:a.x,y:a.y,z:a.z,power:.45,s:a.s});
+   if(kind==='konbini'||kind==='ramen_shop'){
+    const lens=local(0,2.7,kind==='konbini'?4.85:3.37);
+    lights.push({x:lens[0],y:lens[1]-5.8,z:lens[2],power:.54,s:a.s});
+   }
   }else if(i%6===0||i%9===3)stamp(parking[(i+origin)%4],point(a,side*11.5),a.heading,1,'parked-car');
   const item=['mailbox_japan','bus_stop_sign','vending_machine_lit','fire_hydrant'][i%4];
   if(i%3!==1){
@@ -131,11 +134,11 @@ export function createTrackside(track,g,{profile,stamp,emit,point,place,inc,ligh
    if(town&&i%3!==0)continue;
    const p=point(a,side*(9+r*.7));
    if(!place('understorey',p,1.85))continue;
-   const flower=town||group%5===1||track.id==='tsubaki'&&i%3===0;
+   const flower=(town||group%5===1||track.id==='tsubaki'&&i%3===0)&&r>.32;
    const tile=flower?T.sprite_hydrangea:opening||autumn?T.sprite_susuki:T.sprite_fern;
-   const h=opening?.9+r*.6:1.5+r*1.2;
-   card(p,a.heading+side*.4,h,2.85,tile,[.95,.95,.84,0]);
-   card(p,a.heading+pi/2,h*.84,3.65,tile,[.86,.89,.74,0]);
+   const h=opening?.9+r*.6:1.15+r*1.28;
+   card(p,a.heading+side*.4,h,2.85,tile,[.81,.88,.82,0]);
+   card(p,a.heading+pi/2,h*.84,3.65,tile,[.74,.8,.72,0]);
   }
  }
  function card(p,heading,h,w,tile,tint){
@@ -155,6 +158,10 @@ export function dressRoad(track,g,env,point,strip,a,b,i,zone,inside){
  const rhythm=Math.round(8/track.step);
  const accent=coastal?[.13,.73,.71,.1]:env.profile.tree==='autumn'?[.94,.38,.09,.08]:[.85,.17,.12,.08];
  const band=(l,h,y,w,color)=>g.quad(point(a,l,h),point(b,l,h),point(b,y,w),point(a,y,w),color);
+ const faced=(l,h,y,w,tile,low=0,high=1,tint)=>{
+  const s=a.s/4,t=b.s/4;
+  g.surface(point(a,l,h),point(b,l,h),point(b,y,w),point(a,y,w),tile,[[s,low],[t,low],[t,high],[s,high]],tint);
+ };
  if(!track.closed&&i===0){
   const back={...a,x:a.x-24*Math.sin(a.heading),z:a.z-24*Math.cos(a.heading)};
   strip(back,a,-13,13,0,'#454850');
@@ -173,14 +180,12 @@ export function dressRoad(track,g,env,point,strip,a,b,i,zone,inside){
   }
  }
  if(a.s>track.length)return;
- // Short warm fixtures sit above the paving. No extra light passes or meshes.
+ // Keep the light source under its actual luminaire, including on banked roads.
  if(!inside&&(city||event)&&i%(rhythm*4)===rhythm*2){
   const side=i%(rhythm*8)===rhythm*2?1:-1;
-  const post=(x,y)=>point(a,side*x,y);
-  g.quad(post(6.03,-.3),post(6.2,-.3),post(6.2,5.6),post(6.03,5.6),'#596674');
-  g.quad(post(6.03,5.45),post(6.2,5.6),post(4.84,6.25),post(4.79,6.12),'#7e8d95');
-  g.quad(post(4.84,6.25),post(4.79,6.12),post(3.84,6.12),post(3.84,6.25),[1,.88,.65,.78]);
-  env.lights.push({x:a.x,y:a.y,z:a.z,power:.62,s:a.s});
+  const base=point(a,side*6.14,-.17),lens=point(a,side*4.18);
+  env.emit('streetlight',base,a.heading+(side>0?pi:0),[1.17,.93,1]);
+  env.lights.push({x:lens[0],y:base[1]+.5,z:lens[2],power:.94,s:a.s});
  }
  if(inside){
   for(const side of sides){
@@ -193,9 +198,11 @@ export function dressRoad(track,g,env,point,strip,a,b,i,zone,inside){
  for(const side of sides){
   const wall=event||city||coastal||bend&&side===outer;
   if(wall){
-   band(side*5.58,-.08,side*5.67,1.02,'#bcc2bb');
+   faced(side*5.58,-.08,side*5.67,1.02,TEXTURES.concrete_wall,0,.58,[1.2,1.23,1.25,0]);
    band(side*5.67,1.02,side*5.98,1.02,'#e2e1d5');
-   band(side*5.585,.37,side*5.605,.65,event&&i%2?[.95,.96,.89,.08]:accent);
+   const stripe=event&&i%2?[.95,.96,.89,.08]:accent;
+   faced(side*5.585,.37,side*5.605,.65,TEXTURES.concrete_wall,.22,.39,
+    [stripe[0]*1.45,stripe[1]*1.45,stripe[2]*1.45,stripe[3]]);
    if(city)strip(a,b,side*5.62,side*7.6,-.07,'#8b8a80');
    if(event&&i%3===0){
     const pa=point(a,side*5.55,.15),pb=point(b,side*5.55,.15);
@@ -204,8 +211,8 @@ export function dressRoad(track,g,env,point,strip,a,b,i,zone,inside){
     g.surface(u,v,top(v),top(u),T.race_logo,undefined,[1,1,1,.25]);
    }
   }else{
-   band(side*5.67,.58,side*5.62,.81,'#86938d');
-   band(side*5.62,.81,side*5.69,.93,'#c5cdc6');
+   faced(side*5.67,.58,side*5.62,.81,TEXTURES.guardrail_metal,0,.65);
+   faced(side*5.62,.81,side*5.69,.93,TEXTURES.guardrail_metal,.65,1);
    band(side*5.69,.93,side*5.83,.93,'#e0dfd6');
   }
   if(i%rhythm===0){
@@ -216,12 +223,12 @@ export function dressRoad(track,g,env,point,strip,a,b,i,zone,inside){
    }
    if(i%(rhythm*2)===0){
     const q=point(a,side*5.68,wall?1.08:.96);
-    g.box(...q,.13,.13,.15,side<0?[.99,.24,.07,.35]:[1,.91,.6,.34]);
+    g.box(...q,.13,.13,.15,side<0?[1,.32,.09,.51]:[1,.9,.55,.56]);
    }
    if(bend&&side===outer&&i%(rhythm*2)===0){
     const lateral=side*6.25;
-    const p=point(a,lateral,1.35);
-    g.box(...p,.08,1.6,.08,'#677176');
+    const p=point(a,lateral,1.07);
+    g.box(...p,.08,1.04,.08,'#677176');
     const c=(dx,y)=>point(a,lateral+dx*side,y);
     g.surface(c(.72,1.59),c(-.72,1.59),c(-.72,2.43),c(.72,2.43),TEXTURES.sign_chevron,undefined,[1,1,1,.31]);
    }

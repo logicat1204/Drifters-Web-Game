@@ -71,7 +71,7 @@ export class CabinView {
    }}
    draw('mirror',cabinTranslation(0,1.29+p.yOffset,-.91));this.mirrorBounds=cabinMirrorBounds(p,m,options.fov,renderer.canvas.clientWidth,renderer.canvas.clientHeight);
    if(!['digital','virtual'].includes(p.instruments)){const center=['center','race'].includes(p.instruments),five=p.instruments==='five',positions=five?[[0,.804],[.099,.804]]:center?[[0,.804],[-.170,.804]]:[[-.141,.804],[.073,.804]];for(let i=0;i<2;i++){const value=i===0?r.rpm/9000:r.speed*3.6/240,a=(220-clamp(value,0,1)*260)*Math.PI/180;draw('needle',mul(cabinTranslation(p.seat+positions[i][0],positions[i][1]+p.yOffset,-p.depth+.243),rz(a-Math.PI/2)));}}
-   if(r.wet){const a=Math.sin(renderer.time*3.8)*.88;for(const x of [-.30,.30])draw('wiper',mul(cabinTranslation(x,.80+p.yOffset,-1.23),mul(rx(-.37),rz(a))));}
+   if(r.wet){const a=renderer.reducedMotion?.matches?0:Math.sin(renderer.time*3.8)*.88;for(const x of [-.30,.30])draw('wiper',mul(cabinTranslation(x,.80+p.yOffset,-1.23),mul(rx(-.37),rz(a))));}
    gl.activeTexture(gl.TEXTURE0);gl.useProgram(renderer.program);renderer.boundBuffer=null;this.draws++;this.car=p.id;this.triangles=this.frameVertices/3;return true;
   }catch(error){this.status='error';this.error=error.message;this.gl.useProgram(renderer.program);renderer.boundBuffer=null;return false;}
  }

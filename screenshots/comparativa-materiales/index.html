@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>R-Dream · Comparativa de pistas</title>
+<style>
+*{box-sizing:border-box}body{background:#0b1017;color:#f2f6fe;margin:0;font:16px/1.45 system-ui,sans-serif}
+main{width:min(96%,1280px);margin:3vh auto}header,footer{display:flex;align-items:center;gap:16px;flex-wrap:wrap;justify-content:space-between}
+small{font:bold italic 14px system-ui;color:#72e4d8;letter-spacing:2px}h1{font-size:clamp(22px,3vw,34px);margin:4px 0 12px;letter-spacing:-.03em}
+select,button{color:inherit;font:inherit;background:#162230;border:1px solid #425266;border-radius:7px;padding:8px 14px}
+button:hover,button[aria-pressed=true]{border-color:#62decb;color:#93f6e2}button{cursor:pointer}
+figure{--cut:46%;margin:12px 0;position:relative;aspect-ratio:16/9;overflow:hidden;background:#111825;border-radius:9px}
+img{width:100%;height:100%;position:absolute;inset:0}#previous{clip-path:inset(0 calc(100% - var(--cut)) 0 0)}
+figcaption{display:flex;justify-content:space-between;position:absolute;inset:13px 15px auto}
+b{font-size:13px;background:#09131cde;padding:6px 12px;border-radius:5px}
+i{position:absolute;left:var(--cut);top:0;height:100%;width:2px;background:white;box-shadow:0 0 4px #000}
+i:after{content:'↔';font:24px system-ui;position:absolute;top:50%;left:1px;transform:translate(-50%,-50%);border-radius:50%;background:white;color:#132b3d;padding:3px 8px}
+input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;touch-action:pan-y}
+figure:focus-within{outline:2px solid #72e4d8}footer{font-size:14px;color:#b7c6d8}nav{display:flex;gap:6px}
+</style>
+<main>
+<header><div><small>R-DREAM</small><h1>Materiales de pista</h1></div>
+<select id="scene" aria-label="Escena">
+<option value="day">Akina · Día</option><option value="night">Akina · Noche</option>
+<option value="rain">Akina · Lluvia nocturna</option><option value="start">Akina · Salida</option>
+<option value="low">Akina · Detalle bajo</option><option value="medium">Akina · Detalle medio</option>
+<option value="autumn">Iroha · Otoño</option><option value="coast">Manazuru · Costa</option>
+<option value="forest">Usui · Bosque</option><option value="town">Atami · Ciudad</option>
+</select></header>
+<figure>
+<img id="current" alt="Con los materiales nuevos">
+<img id="previous" alt="Con los materiales originales">
+<figcaption><b>Antes</b><b>Después</b></figcaption><i></i>
+<input id="split" type="range" min="0" max="100" value="46" aria-label="Porcentaje de la imagen original">
+</figure>
+<footer><span>Arrastra la línea para comparar las capturas del juego a 1280 × 720.</span>
+<nav><button data-cut="100">Antes</button><button data-cut="50">Dividir</button><button data-cut="0">Después</button></nav></footer>
+</main>
+<script>
+const scene=document.querySelector('select'),split=document.querySelector('input'),frame=document.querySelector('figure');
+const update=()=>{
+ frame.style.setProperty('--cut',split.value+'%');
+ document.querySelector('i').hidden=split.value==='100'||split.value==='0';
+ document.querySelector('b:first-child').style.visibility=split.value<12?'hidden':'visible';
+ document.querySelector('b:last-child').style.visibility=split.value>88?'hidden':'visible';
+ for(const b of document.querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset.cut===split.value);
+};
+scene.onchange=()=>{
+ document.querySelector('#current').src='after-'+scene.value+'.webp';
+ document.querySelector('#previous').src='before-'+scene.value+'.webp';
+};
+split.oninput=update;
+for(const b of document.querySelectorAll('button'))b.onclick=()=>{split.value=b.dataset.cut;update()};
+scene.onchange();update();
+</script>
+</html>

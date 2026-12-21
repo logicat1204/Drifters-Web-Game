@@ -30,6 +30,8 @@
     "test:performance": "node tests/performance-flow.mjs",
     "bench:render": "node tests/render-benchmark.mjs",
     "assets:scenery": "node scripts/build-scenery-assets.mjs",
+    "assets:materials": "node scripts/build-materials.mjs",
+    "test:materials": "node tests/materials-preview.mjs",
     "test:environment": "node tests/environment-preview.mjs",
     "assets:vehicles": "node scripts/build-vehicle-assets.mjs",
     "test:vehicle-models": "node tests/vehicle-model-flow.mjs",

@@ -7,6 +7,7 @@ import {PART2_MODELS} from './scenery-part2.mjs';
 import {TEXTURES as T,SCENERY_MODELS as BASE_MODELS} from './scenery-assets.mjs';
 import {planRouteLandmarks} from './route-landmarks.mjs';
 import {placementSpot} from './track-layout.mjs';
+import {roadsideModel} from './roadside-models.mjs';
 
 const MODELS={...BASE_MODELS,...PART2_MODELS,...PART3_MODELS,...COMPLEMENT_MODELS,...TRACKSIDE_MODELS};
 export const ENVIRONMENTS={
@@ -67,15 +68,20 @@ export function createEnvironment(track,g,roadIndex,sceneryBounds,{layer=()=>{},
   return true;
  }
  function emit(name,p,heading=0,scale=1){
-  const model=MODELS[name],sx=Array.isArray(scale)?scale[0]:scale,sy=Array.isArray(scale)?scale[1]:scale,sz=Array.isArray(scale)?scale[2]:scale,c=Math.cos(heading),s=Math.sin(heading);
+  const model=roadsideModel(name,MODELS[name],g.constructor),sx=Array.isArray(scale)?scale[0]:scale,sy=Array.isArray(scale)?scale[1]:scale,sz=Array.isArray(scale)?scale[2]:scale,c=Math.cos(heading),s=Math.sin(heading);
   for(let i=0;i<model.data.length;i+=14){const a=model.data,x=a[i]*sx,z=a[i+2]*sz,nx=a[i+3]/sx,ny=a[i+4]/sy,nz=a[i+5]/sz,n=Math.hypot(nx,ny,nz)||1;g.data.push(p[0]+x*c+z*s,p[1]+a[i+1]*sy,p[2]-x*s+z*c,(nx*c+nz*s)/n,ny/n,(-nx*s+nz*c)/n,...a.slice(i+6,i+14));}
  }
  const treeWidth=(height,type)=>height*(type==='cedar'?.38:type==='pine'?.48:.55);
  function treeSprite(geometry,p,height,width,type,rotation,tint){
   const tile=T['sprite_tree_'+type];
+  // Offset U by whole periods. The original sheet and low detail still wrap,
+  // while both crossed cards and the distant LOD keep the same crown.
+  const seed=Math.imul(Math.round(p[0]*8),73856093)^Math.imul(Math.round(p[2]*8),19349663);
+  const variant=(seed>>>5)%3,lo=variant+.001,hi=variant+.999;
+  const uv=(seed&16)?[[hi,0],[lo,0],[lo,1],[hi,1]]:[[lo,0],[hi,0],[hi,1],[lo,1]];
   for(const angle of [rotation,rotation+Math.PI/2]){
    const x=Math.cos(angle)*width/2,z=Math.sin(angle)*width/2;
-   geometry.surface([p[0]-x,p[1],p[2]-z],[p[0]+x,p[1],p[2]+z],[p[0]+x,p[1]+height,p[2]+z],[p[0]-x,p[1]+height,p[2]-z],tile,undefined,tint);
+   geometry.surface([p[0]-x,p[1],p[2]-z],[p[0]+x,p[1],p[2]+z],[p[0]+x,p[1]+height,p[2]+z],[p[0]-x,p[1]+height,p[2]-z],tile,uv,tint);
   }
  }
  function tree(p,height,type,rotation=0){
@@ -173,7 +179,13 @@ export function createEnvironment(track,g,roadIndex,sceneryBounds,{layer=()=>{},
     if(city){const name=rand()<.45?'building_office':rand()<.5?'building_apartment':'building_shop';if(stamp(name,p,h,[.65+rand()*.25,.65+rand()*.45,.7+rand()*.2],'building')&&name==='building_shop'){const c=Math.cos(h),s=Math.sin(h),v=(x,y,z)=>[p[0]+x*c+z*s,p[1]+y,p[2]-x*s+z*c],panel=i%4/4;g.surface(v(-2.5,3.2,3.3),v(2.5,3.2,3.3),v(2.5,4.3,3.3),v(-2.5,4.3,3.3),T.neon_signs,[[panel,0],[panel+.249,0],[panel+.249,1],[panel,1]],[1,1,1,1]);}}else if(i%12===0)stamp('building_shop',p,h,.8,'shop');else house(p,h,.85+rand()*.18);
    }
   }
-  if(i%4===0&&(zone==='coast'||i%12===4)){const p=point(a,-uphill*9.85);if(stamp('streetlight',p,a.heading+(uphill>0?0:Math.PI),1,'streetlight'))lights.push({x:a.x,y:a.y,z:a.z,power:.65,s:a.s});}
+  if(i%4===0&&(zone==='coast'||i%12===4)){
+   const p=point(a,-uphill*9.85);
+   if(stamp('streetlight',p,a.heading+(uphill>0?0:Math.PI),1,'streetlight')){
+    const lens=point(a,-uphill*8.18);
+    lights.push({x:lens[0],y:p[1]+.75,z:lens[2],power:.88,s:a.s});
+   }
+  }
   if(i%28===0){const p=point(a,-uphill*8.8);if(place('road-sign',p,.8,true)){g.box(p[0],p[1]+1.25,p[2],.08,2.5,.08,'#8f9998');const h=a.heading+(track.reverseScenery?Math.PI:0),c=Math.cos(h)*.6,s=Math.sin(h)*.6,tile=T[Math.abs(a.curve)>.005?'sign_curve_warning':city?'sign_speed_40':'sign_speed_60'];g.surface([p[0]-c,p[1]+1.7,p[2]+s],[p[0]+c,p[1]+1.7,p[2]-s],[p[0]+c,p[1]+2.9,p[2]-s],[p[0]-c,p[1]+2.9,p[2]+s],tile);}}
 
   if(i===12&&city)stamp('traffic_light',point(a,10),a.heading,1,'traffic-light');
@@ -195,9 +207,12 @@ export function createEnvironment(track,g,roadIndex,sceneryBounds,{layer=()=>{},
    if(row===0&&i%23===0&&!city){
     const rotation=rand()*Math.PI,scale=.8+rand()*.3;
     const mesh=type==='autumn'?(i%2?'tree_autumn':'tree_maple'):type==='pine'?'tree_pine':'tree_cedar';
-    if(stamp(mesh,p,rotation,scale,'tree-mesh')&&farFoliage){
-     const model=MODELS[mesh],spriteHeight=(model.max[1]-model.min[1])*scale;
-     treeSprite(farFoliage,p,spriteHeight,(model.max[0]-model.min[0])*scale,type,rotation,[1,1,.95,0]);
+    const model=MODELS[mesh],spriteHeight=(model.max[1]-model.min[1])*scale;
+    const radius=Math.hypot(...[0,2].map(axis=>Math.max(Math.abs(model.min[axis]),Math.abs(model.max[axis]))*scale));
+    if(place('tree-mesh',p,Math.max(.4,radius),true)){
+     const width=(model.max[0]-model.min[0])*scale;
+     treeSprite(g,p,spriteHeight,width,type,rotation,[1,1,.95,0]);
+     if(farFoliage)treeSprite(farFoliage,p,spriteHeight,width,type,rotation,[1,1,.95,0]);
     }
    }else tree(p,height,type,rand()*Math.PI);
   }

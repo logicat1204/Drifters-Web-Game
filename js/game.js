@@ -78,7 +78,6 @@ document.addEventListener('pointerlockchange',()=>{
 document.addEventListener('click',event=>{
   if(screen==='race'&&!event.target.closest('button,select,input'))captureRacePointer();
 });
-renderer.setTrack(track);renderer.setCar(CARS[settings.car]);renderer.quality=Number(settings.quality);renderer.cameraMode=clamp(Number(settings.camera)||0,0,3);
 const cockpit=new Cockpit($('cockpit'));
 const cornerEffects=new CornerEffects($('race-fx'));
 const frameMonitor=new FrameMonitor(),adaptiveResolution=new AdaptiveResolution();
@@ -87,7 +86,13 @@ const environmentMode=$('environment-detail');
 settings.environmentDetail=Object.hasOwn(detailLevels,settings.environmentDetail)?settings.environmentDetail:'auto';
 const adaptiveEnvironment=new AdaptiveEnvironmentDetail(compactDevice);
 environmentMode.value=settings.environmentDetail;
-renderer.setEnvironmentDetail(detailLevels[settings.environmentDetail]??adaptiveEnvironment.level);
+// Automatic LOD can change mid-corner. Pin image resolution to the device tier.
+function applyEnvironmentDetail(){
+  const manual=detailLevels[settings.environmentDetail];
+  renderer.setEnvironmentDetail(manual??adaptiveEnvironment.level,manual??(compactDevice?0:1));
+}
+applyEnvironmentDetail();
+renderer.setTrack(track);renderer.setCar(CARS[settings.car]);renderer.quality=Number(settings.quality);renderer.cameraMode=clamp(Number(settings.camera)||0,0,3);
 const renderDistance=$('render-distance');
 settings.renderDistance=Object.hasOwn(SCENERY_DISTANCES,settings.renderDistance)?settings.renderDistance:'normal';
 renderDistance.value=settings.renderDistance;
@@ -110,7 +115,7 @@ environmentMode.addEventListener('change',()=>{
   settings.environmentDetail=environmentMode.value;
   adaptiveEnvironment.resetTiming();
   frameMonitor.reset();
-  renderer.setEnvironmentDetail(detailLevels[settings.environmentDetail]??adaptiveEnvironment.level);
+  applyEnvironmentDetail();
   save();
 });
 const racePresentation=new RacePresentation();
@@ -1086,13 +1091,16 @@ function frame(now){
   else{renderer.cabinActive=false;document.body.classList.remove('cabin-3d');renderer.stats={...renderer.stats,drawCalls:0,vertices:0,mirrorPasses:0};}
   cockpit.draw(visualRace,['race','paused','results'].includes(screen)&&!race?.introRemaining&&!turnShot&&renderer.cameraMode===3,Math.min(dt,.05),{song:raceSong().name,gpuMirror:renderer.mirrorReady,time:renderer.time});
   if(screen==='menu'&&renderer.overlook?.weather.id==='rain')cornerEffects.drawOverlookRain(renderer.time);
-  else cornerEffects.draw(visualRace,['race','paused','results'].includes(screen),screen==='race'?Math.min(dt,.05):0,settings.shake,renderer.cameraMode===3,renderer.time,renderer.cabinActive?renderer.cabin.mirrorBounds:null);
+  else cornerEffects.draw(visualRace,['race','paused','results','replay'].includes(screen),['race','replay'].includes(screen)?Math.min(dt,.05):0,settings.shake,renderer.cabinActive||renderer.cameraMode===3&&!replayCamera&&!introCamera,renderer.time,renderer.cabinActive?renderer.cabin.mirrorBounds:null,renderer.environmentDetail,renderer.rainExposure);
   if(document.hidden)frameMonitor.reset();else frameMonitor.record(now,performance.now()-workStart,renderer.stats);
   if(now-performanceAt>=250){
     performanceAt=now;performanceSnapshot=frameMonitor.snapshot();
     const running=screen==='race'&&race?.countdown===0&&!race?.finished&&!document.hidden;
     if(settings.autoQuality)renderer.resolutionScale=adaptiveResolution.update(now,performanceSnapshot,running);
-    if(settings.environmentDetail==='auto')renderer.setEnvironmentDetail(adaptiveEnvironment.update(now,performanceSnapshot,running));
+    if(settings.environmentDetail==='auto'){
+      adaptiveEnvironment.update(now,performanceSnapshot,running);
+      applyEnvironmentDetail();
+    }
     performanceDisplay();
   }
   requestAnimationFrame(frame);
